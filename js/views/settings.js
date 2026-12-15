@@ -1,0 +1,83 @@
+// Einstellungen, Backup, Info
+import { D, save, flush, replaceData, isValidBackup, defaultData } from '../store.js';
+import { rerender } from '../router.js';
+import { confirmDlg, toast, shareFile } from '../ui.js';
+import { applyTheme } from '../theme.js';
+import { esc } from '../util.js';
+
+export function settingsView(root) {
+  const s = D.settings;
+  const seg = (name, value, opts) => `<div class="seg small">${opts
+    .map(([v, l]) => `<button data-set="${name}" data-v="${v}" class="${v === value ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
+
+  root.innerHTML = `
+    <header><h1 class="title">Mehr</h1></header>
+
+    <h3 class="group">Darstellung</h3>
+    <section class="card settings">
+      <div class="set-line-row"><span>Design</span>${seg('theme', s.theme, [['system', 'Auto'], ['light', 'Hell'], ['dark', 'Dunkel']])}</div>
+    </section>
+
+    <h3 class="group">Daten</h3>
+    <section class="card settings">
+      <p class="muted small">Alle Daten bleiben auf diesem Gerät. Sichere sie ab und zu als Datei,
+        z. B. in iCloud Drive (Teilen → „In Dateien sichern“).</p>
+      <button class="btn secondary block" data-act="backup">Backup exportieren</button>
+      <button class="btn secondary block" data-act="restore">Backup importieren</button>
+      <input type="file" accept="application/json,.json" hidden data-file>
+      <button class="btn ghost block danger-text" data-act="wipe">Alle Daten löschen</button>
+    </section>
+
+    <h3 class="group">Info</h3>
+    <section class="card settings">
+      <p class="small muted">${D.players.length} Spieler · ${D.matches.length} Spiele gespeichert</p>
+      <p class="small muted">Installieren: In Safari auf „Teilen“ und dann „Zum Home-Bildschirm“ tippen.</p>
+    </section>
+  `;
+
+  root.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.set === 'theme') {
+      s.theme = b.dataset.v;
+      applyTheme();
+      save();
+      rerender();
+      return;
+    }
+    const act = b.dataset.act;
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (act === 'backup') {
+      await flush();
+      await shareFile(`darts-backup-${stamp}.json`, JSON.stringify(D), 'application/json');
+    } else if (act === 'restore') {
+      root.querySelector('[data-file]').click();
+    } else if (act === 'wipe') {
+      if (!(await confirmDlg('Wirklich ALLE Spieler und Spiele löschen? Das kann nicht rückgängig gemacht werden.', { ok: 'Alles löschen', danger: true }))) return;
+      if (!(await confirmDlg('Letzte Chance: Hast du ein Backup? Wirklich löschen?', { ok: 'Ja, löschen', danger: true }))) return;
+      await replaceData(defaultData());
+      applyTheme();
+      toast('Alle Daten gelöscht');
+      rerender();
+    }
+  });
+
+  root.addEventListener('change', async (e) => {
+    const f = e.target.closest('[data-file]');
+    if (!f || !f.files[0]) return;
+    try {
+      const data = JSON.parse(await f.files[0].text());
+      if (!isValidBackup(data)) throw new Error('invalid');
+      const ok = await confirmDlg(`Backup mit ${data.players.length} Spielern und ${data.matches.length} Spielen laden? Deine aktuellen Daten werden ersetzt.`, { ok: 'Wiederherstellen', danger: true });
+      if (!ok) return;
+      await replaceData(data);
+      applyTheme();
+      toast('Backup wiederhergestellt ✅');
+      rerender();
+    } catch {
+      toast('Diese Datei ist kein gültiges Backup');
+    } finally {
+      f.value = '';
+    }
+  });
+}

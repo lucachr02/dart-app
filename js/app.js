@@ -1,0 +1,51 @@
+// Einstieg: Daten laden, Routen registrieren, Service Worker
+import { load } from './store.js';
+import { route, render } from './router.js';
+import { applyTheme } from './theme.js';
+import { homeView } from './views/home.js';
+import { gameView } from './views/game.js';
+import { historyView, matchView } from './views/history.js';
+import { playersView, playerView } from './views/players.js';
+import { settingsView } from './views/settings.js';
+
+route(/^#?\/?$/, homeView, 'home');
+route(/^#\/game$/, gameView, 'home');
+route(/^#\/history$/, historyView, 'history');
+route(/^#\/match\/([^/]+)(?:\/(won))?$/, matchView, 'history');
+route(/^#\/players$/, playersView, 'players');
+route(/^#\/player\/([^/]+)$/, playerView, 'players');
+route(/^#\/more$/, settingsView, 'more');
+
+async function start() {
+  await load();
+  applyTheme();
+  render();
+  document.body.classList.add('ready');
+  if (sessionStorage.getItem('da:updated')) {
+    sessionStorage.removeItem('da:updated');
+    import('./ui.js').then(({ toast }) => toast('App wurde aktualisiert ✨'));
+  }
+}
+
+start().catch((e) => {
+  console.error(e);
+  document.getElementById('main').innerHTML = `<p class="empty">Fehler beim Laden: ${String(e.message || e)}</p>`;
+});
+
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  // Neue Version aktiv -> einmal neu laden (Daten bleiben erhalten)
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    sessionStorage.setItem('da:updated', '1');
+    location.reload();
+  });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+    // iOS lädt eine App aus dem Hintergrund nicht neu – beim Zurückkehren nach Updates schauen
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
+  }).catch((e) => console.warn('SW', e));
+}

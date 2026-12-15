@@ -1,0 +1,122 @@
+// Verlauf: beendete Spiele und Detailansicht eines Spiels
+import { D, save, who, avatar, sortedMatches, newMatch, player } from '../store.js';
+import { go } from '../router.js';
+import { actionSheet, confirmDlg, pageHead, sheet, toast, ICON_DOTS, ICON_CHEVRON } from '../ui.js';
+import { esc, fmtNum, fmtDateTime } from '../util.js';
+import { replay, dartLabel, configLabel, formatLabel } from '../x01.js';
+import { statsTable } from './game.js';
+
+// "3 : 1" bzw. bei Sets "2 : 1 Sets"
+function scoreLine(m) {
+  const r = m.result;
+  const vals = m.config.sets > 1 ? r.sets : r.legs;
+  return vals.join(' : ') + (m.config.sets > 1 ? ' Sets' : '');
+}
+
+export function historyView(root) {
+  const list = sortedMatches();
+  root.innerHTML = `
+    <header><p class="kicker muted">${list.length} ${list.length === 1 ? 'Spiel' : 'Spiele'}</p><h1 class="title">Verlauf</h1></header>
+    ${list.length ? `<section class="card list">${list.map((m) => {
+      const r = m.result;
+      const solo = m.players.length === 1;
+      return `<a class="list-item match-item" href="#/match/${m.id}">
+        <span class="match-top"><span class="muted small">${esc(fmtDateTime(m.finished))}</span><span class="muted small">${esc(configLabel(m.config))}</span></span>
+        <span class="match-players">${m.players.map((p, i) => `<span class="mp ${r.winner === i && !solo ? 'win' : ''}">${avatar(p, 'xs')}${esc(who(p).name)}
+          <small>Ø ${fmtNum(r.stats[i].avg)}</small></span>`).join('')}</span>
+        ${solo ? '' : `<span class="match-score">${esc(scoreLine(m))}</span>`}
+      </a>`;
+    }).join('')}</section>` : `<section class="card empty-state">
+      <div class="big-emoji">🎯</div><b>Noch keine Spiele</b>
+      <p class="muted small">Beendete Spiele erscheinen hier mit allen Statistiken.</p>
+      <a class="btn primary" href="#/">Spiel starten</a></section>`}
+  `;
+}
+
+export function matchView(root, id, won) {
+  const m = D.matches.find((x) => x.id === id);
+  if (!m) { go('#/history', true); return; }
+  const st = replay(m);
+  const r = m.result;
+  const solo = m.players.length === 1;
+  const winnerName = r.winner != null ? who(m.players[r.winner]).name : '';
+
+  root.innerHTML = `
+    ${pageHead(won ? 'Spiel beendet' : 'Spiel', { backHref: won ? '#/' : '#/history', right: `<button class="icon-btn" data-act="menu" aria-label="Menü">${ICON_DOTS}</button>` })}
+    ${won ? `<section class="card winner-card">
+      <div class="big-emoji">🏆</div>
+      <h2>${solo ? 'Geschafft!' : `${esc(winnerName)} gewinnt!`}</h2>
+      ${solo ? `<p class="muted">${r.stats[0].darts} Darts · Ø ${fmtNum(r.stats[0].avg)}</p>` : ''}
+    </section>` : ''}
+    <section class="card">
+      <div class="muted small">${esc(fmtDateTime(m.finished))} · ${esc(configLabel(m.config))} · ${esc(formatLabel(m.config))}</div>
+      <div class="score-board">${m.players.map((p, i) => `
+        <div class="sb-p ${r.winner === i && !solo ? 'win' : ''}">${avatar(p)}<span>${esc(who(p).name)}</span>
+          <b>${m.config.sets > 1 ? r.sets[i] : r.legs[i]}</b></div>`).join('<span class="sb-sep">:</span>')}</div>
+    </section>
+    ${won ? `<div class="row gap">
+      <button class="btn primary grow" data-act="rematch">Revanche</button>
+      <a class="btn secondary grow" href="#/">Startseite</a></div>` : ''}
+
+    <h3 class="group">Statistik</h3>
+    <section class="card">${statsTable(m.players, r.stats)}</section>
+
+    <h3 class="group">Legs</h3>
+    <section class="card list">${st.legs.filter((l) => l.winner != null).map((l, i) => {
+      const ct = l.turns[l.turns.length - 1];
+      const darts = l.turns.filter((t) => t.p === l.winner).reduce((a, t) => a + t.darts.length, 0);
+      return `<button class="list-item row-item" data-leg="${st.legs.indexOf(l)}">
+        <span class="grow"><b>${m.config.sets > 1 ? `Set ${l.set + 1} · ` : ''}Leg ${i + 1}: ${esc(who(m.players[l.winner]).name)}</b>
+        <span class="muted small">${darts} Darts · Finish ${ct.before} (${ct.darts.map(dartLabel).join(' ')})</span></span>${ICON_CHEVRON}</button>`;
+    }).join('')}</section>
+    ${won ? '<button class="btn ghost block" data-act="undo">Letzten Dart zurücknehmen</button>' : ''}
+  `;
+
+  root.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act],[data-leg]');
+    if (!b) return;
+    if (b.dataset.leg) return showLeg(m, st.legs[Number(b.dataset.leg)]);
+    const act = b.dataset.act;
+    if (act === 'rematch') {
+      const ids = m.players.map((p) => p.id).filter((pid) => player(pid));
+      if (ids.length !== m.players.length) { toast('Ein Spieler wurde gelöscht'); return; }
+      const nm = newMatch(m.config, ids);
+      nm.firstStarter = ((m.firstStarter || 0) + 1) % ids.length; // Anwurf wechselt
+      D.active = nm;
+      save();
+      go('#/game');
+    } else if (act === 'undo') {
+      if (D.active && !(await confirmDlg('Es läuft bereits ein anderes Spiel. Dieses wird dabei verworfen.', { ok: 'Trotzdem', danger: true }))) return;
+      D.matches = D.matches.filter((x) => x !== m);
+      delete m.finished;
+      delete m.result;
+      m.darts.pop();
+      D.active = m;
+      save();
+      go('#/game', true);
+    } else if (act === 'menu') {
+      const v = await actionSheet('Spiel', [{ label: 'Spiel löschen', value: 'del', danger: true }]);
+      if (v === 'del' && (await confirmDlg('Dieses Spiel samt Statistik löschen?', { ok: 'Löschen', danger: true }))) {
+        D.matches = D.matches.filter((x) => x !== m);
+        save();
+        go('#/history', true);
+      }
+    }
+  });
+}
+
+// Aufnahme für Aufnahme eines Legs
+function showLeg(m, leg) {
+  sheet({
+    title: 'Leg-Verlauf',
+    className: 'tall',
+    html: `<div class="leg-table">
+      <div class="lt-row head"><span></span><span>Darts</span><span>Punkte</span><span>Rest</span></div>
+      ${leg.turns.map((t) => `<div class="lt-row ${t.checkout ? 'fin' : ''}">
+        <span>${avatar(m.players[t.p], 'xs')}</span>
+        <span class="lt-darts">${t.darts.map((d) => `<span class="${d.dead ? 'dead' : ''}">${dartLabel(d)}</span>`).join('')}</span>
+        <span>${t.bust ? '<span class="bust">Bust</span>' : t.points}</span>
+        <b>${t.checkout ? '✔' : t.rest}</b></div>`).join('')}
+    </div>`,
+  });
+}
