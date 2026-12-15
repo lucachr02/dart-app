@@ -26,9 +26,21 @@ Sie läuft komplett offline, und alle Daten bleiben auf deinem Gerät.
 - Laufendes Spiel übersteht das Schließen der App, Bildschirm bleibt während des Spiels an
 - Dark Mode, **Backup** als JSON-Datei
 
+## Funktionen (Phase 2: Turniere)
+- **Drei Modi**: Liga (jeder gegen jeden), K.-o.-System, Gruppenphase mit anschließendem K.-o.
+- **Liga/Gruppen**: Anzahl Gruppen, wie viele pro Gruppe weiterkommen, 1–4 Durchgänge
+  (Hin- und Rückrunde), Punkte für Sieg und Niederlage, optional Playoffs nach der Liga
+- **Tiebreaker** frei wähl- und sortierbar: Leg-Differenz, direkter Vergleich, gewonnene Legs, Average
+- **K.-o.**: Spiel um Platz 3, **Doppel-K.-o.** mit Verliererrunde und optionalem Entscheidungsspiel
+  im Finale, automatische Freilose bei ungerader Teilnehmerzahl
+- **Setzliste**: ausgelost, nach eigener Reihenfolge oder nach Average (Gruppen in Schlangenlinie);
+  nach der Gruppenphase Paarungen über Kreuz (A1–B2) oder ausgelost
+- **Spielformat pro Phase und pro Runde**: z. B. Gruppen „First to 2“, Halbfinale „First to 3“, Finale in Sets
+- **Anwurf**: Erstgenannter oder zufällig
+- Spielplan mit „Als Nächstes“, Tabellen, Turnierbaum, Turnierstatistik und Siegerpodest
+- Turnierspiele werden direkt im Zähler gespielt; alternativ **Ergebnis von Hand eintragen**
+
 ## Geplant
-- **Phase 2 – Turniere**: K.-o.-System, Gruppenphase mit anschließendem K.-o., Liga
-  (jeder gegen jeden, Hin- und Rückrunde), Tabellen und Turnierbaum
 - **Phase 3 – Statistik**: Verlaufsdiagramme, Doppel-Statistik, Rekorde, Kopf-an-Kopf-Bilanz
 - **Phase 4 – Training**: Cricket, Around the Clock, Bob's 27, 121, Computergegner, Caller-Ansagen
 

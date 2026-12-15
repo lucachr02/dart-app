@@ -1,5 +1,6 @@
 // Laufendes X01-Spiel: Scoreboard oben, Dart-für-Dart-Eingabe unten
-import { D, save, who, avatar, finishActive } from '../store.js';
+import { D, save, who, avatar, finishActive, tournament } from '../store.js';
+import { matchLabel } from '../tournament.js';
 import { go } from '../router.js';
 import { actionSheet, confirmDlg, sheet, toast, ICON_BACK, ICON_DOTS, ICON_UNDO } from '../ui.js';
 import { esc, fmtNum, fmtPct, vibrate } from '../util.js';
@@ -16,7 +17,7 @@ export function gameView(root) {
   root.innerHTML = `
     <div class="game">
       <header class="game-head">
-        <a class="icon-btn back" href="#/" aria-label="Zurück">${ICON_BACK}</a>
+        <a class="icon-btn back" href="${m.tournament ? `#/tournament/${m.tournament.id}` : '#/'}" aria-label="Zurück">${ICON_BACK}</a>
         <div class="game-title" data-title></div>
         <button class="icon-btn" data-act="menu" aria-label="Menü">${ICON_DOTS}</button>
       </header>
@@ -45,8 +46,10 @@ export function gameView(root) {
     const c = m.config;
     const leg = st.leg;
     const legNo = st.legsWon.reduce((a, b) => a + b, 0) + 1;
-    $('[data-title]').innerHTML = `<b>${esc(configLabel(c))}</b>
-      <span>${c.sets > 1 ? `Set ${leg.set + 1} · ` : ''}Leg ${legNo} · ${esc(formatLabel(c))}</span>`;
+    const tour = m.tournament && tournament(m.tournament.id);
+    const tm = tour && tour.matches.find((x) => x.id === m.tournament.mid);
+    $('[data-title]').innerHTML = `<b>${tm ? `🏆 ${esc(matchLabel(tour, tm))}` : esc(configLabel(c))}</b>
+      <span>${c.sets > 1 ? `Set ${leg.set + 1} · ` : ''}Leg ${legNo} · ${esc(tm ? `${c.start} · ${formatLabel(c)}` : formatLabel(c))}</span>`;
 
     $('[data-board]').innerHTML = m.players.map((mp, i) => {
       const info = legInfo(leg, i);
@@ -142,13 +145,13 @@ export function gameView(root) {
     } else if (b.dataset.act === 'menu') {
       const v = await actionSheet('Spiel', [
         { label: 'Statistik anzeigen', value: 'stats' },
-        { label: 'Spiel abbrechen', value: 'abort', danger: true, sub: 'Das Spiel wird nicht gespeichert' },
+        { label: 'Spiel abbrechen', value: 'abort', danger: true, sub: m.tournament ? 'Das Turnierspiel bleibt offen' : 'Das Spiel wird nicht gespeichert' },
       ]);
       if (v === 'stats') showLiveStats(m, st);
       if (v === 'abort' && (await confirmDlg('Spiel wirklich abbrechen? Es wird nicht gespeichert.', { ok: 'Abbrechen', cancel: 'Weiterspielen', danger: true }))) {
         D.active = null;
         save();
-        go('#/');
+        go(m.tournament ? `#/tournament/${m.tournament.id}` : '#/');
       }
     }
   });

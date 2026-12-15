@@ -2,6 +2,7 @@
 import * as db from './db.js';
 import { uid } from './util.js';
 import { replay, playerStats } from './x01.js';
+import { defaultSettings, isFinished, resolve, formatFor } from './tournament.js';
 
 export const SCHEMA_VERSION = 1;
 
@@ -15,9 +16,12 @@ export function defaultData() {
       theme: 'system',
       // Zuletzt gewählte Spieleinstellungen
       last: { start: 501, inMode: 'single', outMode: 'double', legs: 3, sets: 1, playerIds: [] },
+      // Entwurf für das nächste Turnier
+      tour: null,
     },
     players: [],
     matches: [],
+    tournaments: [],
     active: null,
   };
 }
@@ -28,7 +32,7 @@ function migrate(d) {
   const def = defaultData();
   d.settings = { ...def.settings, ...(d.settings || {}) };
   d.settings.last = { ...def.settings.last, ...(d.settings.last || {}) };
-  for (const k of ['players', 'matches']) if (!Array.isArray(d[k])) d[k] = [];
+  for (const k of ['players', 'matches', 'tournaments']) if (!Array.isArray(d[k])) d[k] = [];
   if (d.active === undefined) d.active = null;
   d.version = SCHEMA_VERSION;
   return d;
@@ -103,9 +107,9 @@ export function avatar(mp, size = '') {
 }
 
 // ---------- Spiele ----------
-export function newMatch(config, playerIds) {
+export function newMatch(config, playerIds, fallback = []) {
   const players = playerIds.map((id) => {
-    const p = player(id);
+    const p = player(id) || fallback.find((x) => x.id === id);
     return { id, name: p.name, color: p.color };
   });
   return {
@@ -135,8 +139,55 @@ export function finishActive() {
   m.result = summarize(m);
   D.matches.push(m);
   D.active = null;
+  if (m.tournament) recordTournamentResult(m);
   save();
   return m;
+}
+
+// ---------- Turniere ----------
+export function tournament(id) {
+  return D.tournaments.find((t) => t.id === id);
+}
+
+export function tourDraft() {
+  if (!D.settings.tour) {
+    const l = D.settings.last;
+    D.settings.tour = { name: '', playerIds: [], settings: defaultSettings({ start: l.start, inMode: l.inMode, outMode: l.outMode, legs: 2, sets: 1 }) };
+  }
+  return D.settings.tour;
+}
+
+// Ergebnis eines gespielten Matches ins Turnier übernehmen
+function recordTournamentResult(m) {
+  const t = tournament(m.tournament.id);
+  const tm = t && t.matches.find((x) => x.id === m.tournament.mid);
+  if (!tm || tm.result) return;
+  const r = m.result;
+  tm.result = {
+    winner: r.winner === 0 ? 'a' : 'b',
+    legs: r.legs,
+    sets: m.config.sets > 1 ? r.sets : null,
+    pd: r.stats.map((s) => [s.points, s.darts]),
+    matchId: m.id,
+  };
+  updateTournamentStatus(t);
+}
+
+export function updateTournamentStatus(t) {
+  if (isFinished(t)) t.finished = t.finished || new Date().toISOString();
+  else delete t.finished;
+}
+
+// Turnierspiel starten (players[0] ist Seite a)
+export function startTournamentMatch(t, mid) {
+  const R = resolve(t);
+  const r = R.get(mid);
+  const tm = r.m;
+  const nm = newMatch(formatFor(t, tm), [r.a, r.b], t.players);
+  if (t.settings.starter === 'random') nm.firstStarter = Math.random() < 0.5 ? 0 : 1;
+  nm.tournament = { id: t.id, mid };
+  D.active = nm;
+  save();
 }
 
 export function sortedMatches() {

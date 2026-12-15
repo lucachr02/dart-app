@@ -1,5 +1,6 @@
 // Verlauf: beendete Spiele und Detailansicht eines Spiels
-import { D, save, who, avatar, sortedMatches, newMatch, player } from '../store.js';
+import { D, save, who, avatar, sortedMatches, newMatch, player, tournament, updateTournamentStatus } from '../store.js';
+import { canClearResult, matchLabel } from '../tournament.js';
 import { go } from '../router.js';
 import { actionSheet, confirmDlg, pageHead, sheet, toast, ICON_DOTS, ICON_CHEVRON } from '../ui.js';
 import { esc, fmtNum, fmtDateTime } from '../util.js';
@@ -22,6 +23,7 @@ export function historyView(root) {
       const solo = m.players.length === 1;
       return `<a class="list-item match-item" href="#/match/${m.id}">
         <span class="match-top"><span class="muted small">${esc(fmtDateTime(m.finished))}</span><span class="muted small">${esc(configLabel(m.config))}</span></span>
+        ${m.tournament && tournament(m.tournament.id) ? `<span class="small t-tag">🏆 ${esc(tournament(m.tournament.id).name)}</span>` : ''}
         <span class="match-players">${m.players.map((p, i) => `<span class="mp ${r.winner === i && !solo ? 'win' : ''}">${avatar(p, 'xs')}${esc(who(p).name)}
           <small>Ø ${fmtNum(r.stats[i].avg)}</small></span>`).join('')}</span>
         ${solo ? '' : `<span class="match-score">${esc(scoreLine(m))}</span>`}
@@ -40,6 +42,8 @@ export function matchView(root, id, won) {
   const r = m.result;
   const solo = m.players.length === 1;
   const winnerName = r.winner != null ? who(m.players[r.winner]).name : '';
+  const t = m.tournament && tournament(m.tournament.id);
+  const tm = t && t.matches.find((x) => x.id === m.tournament.mid);
 
   root.innerHTML = `
     ${pageHead(won ? 'Spiel beendet' : 'Spiel', { backHref: won ? '#/' : '#/history', right: `<button class="icon-btn" data-act="menu" aria-label="Menü">${ICON_DOTS}</button>` })}
@@ -48,13 +52,16 @@ export function matchView(root, id, won) {
       <h2>${solo ? 'Geschafft!' : `${esc(winnerName)} gewinnt!`}</h2>
       ${solo ? `<p class="muted">${r.stats[0].darts} Darts · Ø ${fmtNum(r.stats[0].avg)}</p>` : ''}
     </section>` : ''}
+    ${t ? `<a class="card t-link row-item" href="#/tournament/${t.id}"><span class="grow"><b>🏆 ${esc(t.name)}</b>
+      <span class="muted small">${tm ? esc(matchLabel(t, tm)) : ''}</span></span>${ICON_CHEVRON}</a>` : ''}
     <section class="card">
       <div class="muted small">${esc(fmtDateTime(m.finished))} · ${esc(configLabel(m.config))} · ${esc(formatLabel(m.config))}</div>
       <div class="score-board">${m.players.map((p, i) => `
         <div class="sb-p ${r.winner === i && !solo ? 'win' : ''}">${avatar(p)}<span>${esc(who(p).name)}</span>
           <b>${m.config.sets > 1 ? r.sets[i] : r.legs[i]}</b></div>`).join('<span class="sb-sep">:</span>')}</div>
     </section>
-    ${won ? `<div class="row gap">
+    ${won && t ? `<a class="btn primary block" href="#/tournament/${t.id}">Zurück zum Turnier</a>` : ''}
+    ${won && !t ? `<div class="row gap">
       <button class="btn primary grow" data-act="rematch">Revanche</button>
       <a class="btn secondary grow" href="#/">Startseite</a></div>` : ''}
 
@@ -87,6 +94,11 @@ export function matchView(root, id, won) {
       go('#/game');
     } else if (act === 'undo') {
       if (D.active && !(await confirmDlg('Es läuft bereits ein anderes Spiel. Dieses wird dabei verworfen.', { ok: 'Trotzdem', danger: true }))) return;
+      if (tm && tm.result?.matchId === m.id) {
+        if (!canClearResult(t, tm.id)) { toast('Geht nicht mehr: Folgespiele im Turnier sind schon gespielt'); return; }
+        tm.result = null;
+        updateTournamentStatus(t);
+      }
       D.matches = D.matches.filter((x) => x !== m);
       delete m.finished;
       delete m.result;
@@ -95,9 +107,11 @@ export function matchView(root, id, won) {
       save();
       go('#/game', true);
     } else if (act === 'menu') {
-      const v = await actionSheet('Spiel', [{ label: 'Spiel löschen', value: 'del', danger: true }]);
+      const v = await actionSheet('Spiel', [{ label: 'Spiel löschen', value: 'del', danger: true, sub: t ? 'Das Turnierergebnis bleibt bestehen' : '' }]);
       if (v === 'del' && (await confirmDlg('Dieses Spiel samt Statistik löschen?', { ok: 'Löschen', danger: true }))) {
         D.matches = D.matches.filter((x) => x !== m);
+        // Turnierergebnis bleibt erhalten, nur ohne Spielbericht
+        if (tm && tm.result?.matchId === m.id) { delete tm.result.matchId; delete tm.result.pd; tm.result.manual = true; }
         save();
         go('#/history', true);
       }

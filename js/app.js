@@ -7,6 +7,8 @@ import { gameView } from './views/game.js';
 import { historyView, matchView } from './views/history.js';
 import { playersView, playerView } from './views/players.js';
 import { settingsView } from './views/settings.js';
+import { tournamentsView, tournamentView } from './views/tournaments.js';
+import { tournamentNewView } from './views/tournament-new.js';
 
 route(/^#?\/?$/, homeView, 'home');
 route(/^#\/game$/, gameView, 'home');
@@ -15,6 +17,9 @@ route(/^#\/match\/([^/]+)(?:\/(won))?$/, matchView, 'history');
 route(/^#\/players$/, playersView, 'players');
 route(/^#\/player\/([^/]+)$/, playerView, 'players');
 route(/^#\/more$/, settingsView, 'more');
+route(/^#\/tournaments$/, tournamentsView, 'tournaments');
+route(/^#\/tournament-new$/, tournamentNewView, 'tournaments');
+route(/^#\/tournament\/([^/]+)(?:\/([a-z]+))?$/, tournamentView, 'tournaments');
 
 async function start() {
   await load();

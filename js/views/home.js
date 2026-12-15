@@ -1,5 +1,5 @@
 // Startseite: neues Spiel einrichten bzw. laufendes fortsetzen
-import { D, save, player, addPlayer, avatar, newMatch, who } from '../store.js';
+import { D, save, player, addPlayer, avatar, newMatch, who, tournament } from '../store.js';
 import { go } from '../router.js';
 import { confirmDlg, toast, sheet, ICON_X, ICON_UP, ICON_PLUS, ICON_CHEVRON } from '../ui.js';
 import { esc, shuffle } from '../util.js';
@@ -61,7 +61,7 @@ export function homeView(root) {
 
       ${a ? `<a class="banner" href="#/game">
         <span class="col"><b>Laufendes Spiel fortsetzen</b>
-        <span class="small">${esc(a.players.map((p) => who(p).name).join(' vs. '))} · ${esc(configLabel(a.config))}</span></span>
+        <span class="small">${a.tournament && tournament(a.tournament.id) ? `🏆 ${esc(tournament(a.tournament.id).name)} · ` : ''}${esc(a.players.map((p) => who(p).name).join(' vs. '))} · ${esc(configLabel(a.config))}</span></span>
         ${ICON_CHEVRON}</a>` : ''}
 
       <h3 class="group">X01</h3>

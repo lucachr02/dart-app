@@ -1,6 +1,6 @@
 // Service Worker: macht die App offline nutzbar.
 // Bei jeder neuen Version VERSION erhöhen, damit iPhones das Update laden.
-const VERSION = 'darts-v1.0.0';
+const VERSION = 'darts-v1.1.0';
 const ASSETS = [
   './',
   './index.html',
@@ -20,6 +20,10 @@ const ASSETS = [
   './js/views/home.js',
   './js/views/players.js',
   './js/views/settings.js',
+  './js/views/format.js',
+  './js/views/tournament-new.js',
+  './js/views/tournaments.js',
+  './js/tournament.js',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
