@@ -5,7 +5,7 @@ import { sheet, toast, ICON_BACK, ICON_DOTS, ICON_UNDO } from '../ui.js';
 import { esc, fmtNum, vibrate } from '../util.js';
 import { NUMBERS, VARIANTS, replay, playerStats } from '../cricket.js';
 import { dartLabel, formatLabel } from '../x01.js';
-import { undoDart } from '../match.js';
+import { throwOrder, undoDart } from '../match.js';
 import { enterGame, botPlayer, gameMenu } from '../play.js';
 import { call } from '../caller.js';
 import { table } from './game.js';
@@ -55,13 +55,14 @@ export function cricketView(root) {
     const { leg, turn } = st;
     const round = Math.floor((leg.turns.length - 1) / m.players.length) + 1;
     $('[data-title]').innerHTML = `<b>Cricket · ${VARIANTS[c.variant]}</b><span>Leg ${st.legs.length} · ${esc(formatLabel(c))} · Runde ${round}</span>`;
+    const order = throwOrder(m.players, leg.starter); // Anwerfer steht vorne
     $('[data-board]').innerHTML = `
-      <div class="ck-row head"><span></span>${m.players.map((p, i) => `<div class="ck-p ${i === turn.p ? 'active' : ''}">
-        ${avatar(p, 'xs')}<span class="pc-name">${esc(names[i])}</span>
+      <div class="ck-row head"><span></span>${order.map((i) => `<div class="ck-p ${i === turn.p ? 'active' : ''}">
+        ${avatar(m.players[i], 'xs')}<span class="pc-name">${esc(names[i])}</span>
         ${c.variant === 'none' ? '' : `<b class="ck-score">${leg.score[i]}</b>`}
         ${c.legs > 1 ? `<span class="muted small">${m.players.length > 4 ? 'L' : 'Legs'} ${st.legsWon[i]}</span>` : ''}</div>`).join('')}</div>
       ${NUMBERS.map((n) => `<div class="ck-row ${leg.marks.every((k) => k[n] >= 3) ? 'dead' : ''}"><b>${n === 25 ? 'Bull' : n}</b>
-        ${leg.marks.map((k, i) => `<div class="ck-c ${i === turn.p ? 'active' : ''} ${k[n] >= 3 ? 'closed' : ''}">${markSvg(k[n])}</div>`).join('')}</div>`).join('')}`;
+        ${order.map((i) => `<div class="ck-c ${i === turn.p ? 'active' : ''} ${leg.marks[i][n] >= 3 ? 'closed' : ''}">${markSvg(leg.marks[i][n])}</div>`).join('')}</div>`).join('')}`;
     $('[data-turn]').innerHTML = `
       <div class="turn-who">${esc(names[turn.p])}</div>
       <div class="slots">${[0, 1, 2].map((k) => {

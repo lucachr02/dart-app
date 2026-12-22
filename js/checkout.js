@@ -1,6 +1,7 @@
 // Checkout-Vorschläge: kürzester Weg zum Finish mit den verbleibenden Darts.
 // Bei gleich vielen Darts gewinnt der Weg mit den "angenehmsten" Feldern
 // (T20/T19 zum Stellen, beliebte Doppel wie D20, D16, D18 zum Auschecken).
+// Mit den Gewohnheiten eines Spielers (habits.js) verschieben sich diese Vorlieben.
 import { dartFits, dartLabel } from './x01.js';
 
 const ALL = [];
@@ -24,12 +25,19 @@ function finishCost(d, outMode) {
   return 1.6 + setupCost(d) * 0.2; // Triple-Finish (Master Out)
 }
 
-const cache = new Map();
+const caches = new WeakMap(); // je Gewohnheiten ein eigener Zwischenspeicher
+const STANDARD = {};
 
 // Liefert z. B. ['T20', 'T20', 'Bull'] oder null
-export function suggestCheckout(rest, dartsLeft, outMode) {
+export function suggestCheckout(rest, dartsLeft, outMode, habits = null) {
   if (rest < 2 && outMode !== 'single') return null;
   if (rest < 1 || rest > 180 || dartsLeft < 1) return null;
+  const h = habits || STANDARD;
+  if (!caches.has(h)) caches.set(h, new Map());
+  const cache = caches.get(h);
+  const finCost = (d) => finishCost(d, outMode) + ((d.m === 2 && outMode === 'double' && h.double?.[d.n]) || 0);
+  // Reihenfolge: hohe Felder zuerst, die Hauptzahl des Spielers aber ganz vorne
+  const lead = (d) => (h.main && d.m === 3 && d.n === h.main ? 1 : 0); // Hauptzahl gibt einmal Bonus
   const key = `${rest}|${dartsLeft}|${outMode}`;
   if (cache.has(key)) return cache.get(key);
 
@@ -37,15 +45,15 @@ export function suggestCheckout(rest, dartsLeft, outMode) {
   const byValue = new Map();
   for (const d of finishers) {
     const v = d.n * d.m;
-    const c = finishCost(d, outMode);
+    const c = finCost(d);
     if (!byValue.has(v) || byValue.get(v).c > c) byValue.set(v, { d, c });
   }
   const minRest = outMode === 'single' ? 1 : 2;
 
   let best = null;
   const consider = (setup, fin) => {
-    const cost = setup.reduce((a, d) => a + setupCost(d), 0) + fin.c;
-    if (!best || cost < best.cost) best = { cost, darts: [...setup].sort((a, b) => b.n * b.m - a.n * a.m || b.m - a.m).concat(fin.d) };
+    const cost = setup.reduce((a, d) => a + setupCost(d), 0) + fin.c - (setup.some(lead) && (h.main !== 20 || setup.length > 1) ? h.bonus : 0);
+    if (!best || cost < best.cost) best = { cost, darts: [...setup].sort((a, b) => lead(b) - lead(a) || b.n * b.m - a.n * a.m || b.m - a.m).concat(fin.d) };
   };
 
   for (let k = 1; k <= dartsLeft && !best; k++) {

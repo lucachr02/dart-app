@@ -2,7 +2,7 @@
 import { D, save, who, avatar, finishActive, tournament } from '../store.js';
 import { matchLabel } from '../tournament.js';
 import { bests, matchesOf } from '../stats.js';
-import { isBot, undoDart } from '../match.js';
+import { isBot, throwOrder, undoDart } from '../match.js';
 import { enterGame, botPlayer, gameMenu } from '../play.js';
 import { call } from '../caller.js';
 import { go } from '../router.js';
@@ -10,6 +10,7 @@ import { sheet, toast, ICON_BACK, ICON_DOTS, ICON_UNDO } from '../ui.js';
 import { esc, fmtNum, fmtPct, vibrate } from '../util.js';
 import { replay, legInfo, playerStats, dartLabel, configLabel, formatLabel } from '../x01.js';
 import { suggestCheckout } from '../checkout.js';
+import { habitsOf } from '../habits.js';
 
 export function gameView(root) {
   const m = D.active;
@@ -19,6 +20,15 @@ export function gameView(root) {
   let st = replay(m);
   // Bisherige Bestwerte, um neue Rekorde sofort zu melden
   const prevBest = m.players.map((p) => bests(matchesOf(p.id), p.id));
+
+  // Gewohnheiten je Spieler; pro Leg neu, damit Wege nicht mitten im Leg umspringen
+  let habits = {};
+  let habitsLegs = 0;
+  const habitsFor = (p) => {
+    if (habitsLegs !== st.legs.length) { habits = {}; habitsLegs = st.legs.length; }
+    if (!(p in habits)) habits[p] = habitsOf(m.players[p].id, { match: m, legs: st.legs });
+    return habits[p];
+  };
 
   root.innerHTML = `
     <div class="game">
@@ -57,7 +67,9 @@ export function gameView(root) {
     $('[data-title]').innerHTML = `<b>${tm ? `🏆 ${esc(matchLabel(tour, tm))}` : esc(configLabel(c))}</b>
       <span>${c.sets > 1 ? `Set ${leg.set + 1} · ` : ''}Leg ${legNo} · ${esc(tm ? `${c.start} · ${formatLabel(c)}` : formatLabel(c))}</span>`;
 
-    $('[data-board]').innerHTML = m.players.map((mp, i) => {
+    // Wer das Leg beginnt, steht vorne; danach in Wurfreihenfolge
+    $('[data-board]').innerHTML = throwOrder(m.players, leg.starter).map((i) => {
+      const mp = m.players[i];
       const info = legInfo(leg, i);
       const active = i === st.turn.p;
       const last = info.last;
@@ -80,7 +92,7 @@ export function gameView(root) {
     let hint = '';
     if (!t.opened) hint = `<span class="muted">${c.inMode === 'double' ? 'Double' : 'Double oder Triple'} zum Eröffnen</span>`;
     else {
-      const co = suggestCheckout(t.rest, st.dartsLeft, c.outMode);
+      const co = suggestCheckout(t.rest, st.dartsLeft, c.outMode, habitsFor(t.p));
       if (co) hint = `<span class="co">${co.map((x) => `<b>${x}</b>`).join('')}</span>`;
       else if (t.rest <= 170 && suggestCheckout(t.rest, 3, c.outMode)) hint = '<span class="muted">Kein Finish mit den restlichen Darts</span>';
     }

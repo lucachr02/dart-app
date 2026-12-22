@@ -7,6 +7,7 @@ import { actionSheet, confirmDlg, pageHead, sheet, toast, ICON_CHEVRON, ICON_DOT
 import { esc, fmtNum, fmtPct, fmtDate, fmtDateTime } from '../util.js';
 import { askNewPlayer } from './home.js';
 import { seg } from './format.js';
+import { habitsOf, MIN_DARTS } from '../habits.js';
 import { trainingBests, trainScore } from './training.js';
 import { TRAININGS, optsLabel } from '../training.js';
 
@@ -49,6 +50,7 @@ export function playerView(root, id) {
   const opp = opponents(id);
   const ck = cricketStats(id);
   const tr = trainingBests(id);
+  const hb = habitsOf(id);
   const recent = [...list].reverse().slice(0, 10);
   const pts = trend(list, id, ui.metric, ui.group);
   const fmtY = (v) => (ui.metric === 'co' ? `${fmtNum(v, 0)} %` : fmtNum(v, 1));
@@ -102,6 +104,13 @@ export function playerView(root, id) {
         <span class="dbl-track"><span class="dbl-bar" style="width:${d.pct}%"></span></span>
         <b>${fmtNum(d.pct, 0)} %</b><span class="muted">${d.hit}/${d.att}</span></div>`).join('')}
       <p class="muted small">Treffer/Versuche, sortiert nach Versuchen. Ein Versuch ist jeder Dart, mit dem du auschecken konntest (nur Double Out). Bei Rest 50 zählen nur Würfe aufs Bull und der letzte Dart.</p>
+    </section>` : ''}
+
+    ${list.length ? `<h3 class="group">Checkout-Wege</h3>
+    <section class="card">
+      <p class="small">${hb.main ? `Hauptzahl: <b>${hb.main}</b> (${fmtNum(hb.share * 100, 0)} % deiner Treffer auf 17–20)` : `Noch die Standard-Wege: ${hb.darts} von ${MIN_DARTS} nötigen Treffern auf 17–20 gesammelt.`}</p>
+      ${hb.dbl ? `<p class="small">Bevorzugtes Doppel: <b>${dblName(hb.dbl)}</b></p>` : ''}
+      <p class="muted small">Die Vorschläge im Spiel richten sich danach, welche Zahl du beim Punkten triffst und welche Doppel dir liegen. Grundlage sind die letzten 30 X01-Spiele.</p>
     </section>` : ''}
 
     ${opp.length ? `<h3 class="group">Kopf an Kopf <span class="muted">alle Spiele zu zweit</span></h3>

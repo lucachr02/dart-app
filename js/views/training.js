@@ -6,6 +6,7 @@ import { esc, fmtDateTime, vibrate } from '../util.js';
 import { TRAININGS, optsLabel, replayTraining, variantKey } from '../training.js';
 import { dartLabel } from '../x01.js';
 import { suggestCheckout } from '../checkout.js';
+import { habitsOf } from '../habits.js';
 import { lineChart } from '../chart.js';
 import { enterGame } from '../play.js';
 
@@ -30,6 +31,7 @@ export function trainView(root) {
   const def = TRAININGS[t.game];
   let mod = 1;
   let st = replayTraining(t);
+  const habits = habitsOf(t.playerId);
 
   root.innerHTML = `
     <div class="game">
@@ -51,7 +53,7 @@ export function trainView(root) {
     </div>`;
 
   const draw = () => {
-    const co = st.input === 'dart' && suggestCheckout(st.rest, st.dartsLeft, 'double');
+    const co = st.input === 'dart' && suggestCheckout(st.rest, st.dartsLeft, 'double', habits);
     root.querySelector('[data-main]').innerHTML = `
       <div class="progress"><span style="width:${st.progress * 100}%"></span></div>
       <p class="muted small">${esc(st.sub)}</p>

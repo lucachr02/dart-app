@@ -55,6 +55,11 @@ Sie läuft komplett offline, und alle Daten bleiben auf deinem Gerät.
   mit Bestleistungen und Verlauf pro Spieler
 - **Caller-Ansagen** auf Englisch oder Deutsch (unter „Mehr“)
 
+## iPad und persönliche Checkout-Wege
+- **iPad-Ansicht** ab 740 px Breite: im Querformat Punktestände links, Eingabe rechts; das iPhone behält seine Ansicht
+- **Checkout-Wege nach Spieler**: Hauptzahl (20, 19, 18, 17) und starke Doppel werden aus den letzten Spielen gelernt
+- Wer das Leg beginnt, steht auf der Anzeige an erster Stelle
+
 ## Technik
 Reines HTML, CSS und JavaScript (ES-Module) ohne Build-Schritt. Die Daten liegen in IndexedDB,
 ein Service Worker sorgt für den Offline-Betrieb. Ein Spiel speichert nur die geworfenen Darts;
