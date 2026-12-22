@@ -4,6 +4,7 @@ import { rerender } from '../router.js';
 import { confirmDlg, toast, shareFile } from '../ui.js';
 import { applyTheme } from '../theme.js';
 import { esc } from '../util.js';
+import { call } from '../caller.js';
 
 export function settingsView(root) {
   const s = D.settings;
@@ -18,6 +19,12 @@ export function settingsView(root) {
       <div class="set-line-row"><span>Design</span>${seg('theme', s.theme, [['system', 'Auto'], ['light', 'Hell'], ['dark', 'Dunkel']])}</div>
     </section>
 
+    <h3 class="group">Caller</h3>
+    <section class="card settings">
+      <div class="set-line-row"><span>Ansagen</span>${seg('caller', s.caller, [['off', 'Aus'], ['en', 'Englisch'], ['de', 'Deutsch']])}</div>
+      <p class="muted small">Sagt bei X01 jede Aufnahme und den Rest an, sobald er checkbar ist, bei X01 und Cricket außerdem gewonnene Legs und Spiele. Auf dem iPhone muss dafür der Ton an sein.</p>
+    </section>
+
     <h3 class="group">Daten</h3>
     <section class="card settings">
       <p class="muted small">Alle Daten bleiben auf diesem Gerät. Sichere sie ab und zu als Datei,
@@ -30,7 +37,7 @@ export function settingsView(root) {
 
     <h3 class="group">Info</h3>
     <section class="card settings">
-      <p class="small muted">${D.players.length} Spieler · ${D.matches.length} Spiele gespeichert</p>
+      <p class="small muted">${D.players.length} Spieler · ${D.matches.length} Spiele · ${D.trainings.length} Trainings gespeichert</p>
       <p class="small muted">Installieren: In Safari auf „Teilen“ und dann „Zum Home-Bildschirm“ tippen.</p>
     </section>
   `;
@@ -38,9 +45,10 @@ export function settingsView(root) {
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.set === 'theme') {
-      s.theme = b.dataset.v;
-      applyTheme();
+    if (b.dataset.set) {
+      s[b.dataset.set] = b.dataset.v;
+      if (b.dataset.set === 'theme') applyTheme();
+      else call(['test']);
       save();
       rerender();
       return;

@@ -1,7 +1,7 @@
 // Zentraler App-Zustand: Spieler, laufendes Spiel, beendete Spiele
 import * as db from './db.js';
 import { uid } from './util.js';
-import { replay, playerStats } from './x01.js';
+import { replayMatch, statsOf, isBot, botLevel } from './match.js';
 import { defaultSettings, isFinished, resolve, formatFor } from './tournament.js';
 
 export const SCHEMA_VERSION = 1;
@@ -15,13 +15,16 @@ export function defaultData() {
     settings: {
       theme: 'system',
       // Zuletzt gewählte Spieleinstellungen
-      last: { start: 501, inMode: 'single', outMode: 'double', legs: 3, sets: 1, playerIds: [] },
+      last: { start: 501, inMode: 'single', outMode: 'double', legs: 3, sets: 1, playerIds: [], game: 'x01', variant: 'standard', train: { game: 'clock', playerId: null, opts: {} } },
+      caller: 'off', // off | en | de
       // Entwurf für das nächste Turnier
       tour: null,
     },
     players: [],
     matches: [],
     tournaments: [],
+    trainings: [],
+    train: null, // laufendes Training
     active: null,
   };
 }
@@ -32,8 +35,9 @@ function migrate(d) {
   const def = defaultData();
   d.settings = { ...def.settings, ...(d.settings || {}) };
   d.settings.last = { ...def.settings.last, ...(d.settings.last || {}) };
-  for (const k of ['players', 'matches', 'tournaments']) if (!Array.isArray(d[k])) d[k] = [];
+  for (const k of ['players', 'matches', 'tournaments', 'trainings']) if (!Array.isArray(d[k])) d[k] = [];
   if (d.active === undefined) d.active = null;
+  if (d.train === undefined) d.train = null;
   d.version = SCHEMA_VERSION;
   return d;
 }
@@ -78,6 +82,7 @@ export function isValidBackup(d) {
 
 // ---------- Spieler ----------
 export function player(id) {
+  if (isBot(id)) return { id, name: `Computer Ø${botLevel(id)}`, color: '#6b7280' };
   return D.players.find((p) => p.id === id);
 }
 
@@ -103,7 +108,7 @@ export function initials(name) {
 
 export function avatar(mp, size = '') {
   const w = who(mp);
-  return `<span class="avatar ${size}" style="--c:${w.color}">${initials(w.name).replace(/[<>&"]/g, '')}</span>`;
+  return `<span class="avatar ${size}" style="--c:${w.color}">${isBot(mp.id) ? '🤖' : initials(w.name).replace(/[<>&"]/g, '')}</span>`;
 }
 
 // ---------- Spiele ----------
@@ -124,12 +129,12 @@ export function newMatch(config, playerIds, fallback = []) {
 
 // Kurzfassung des Ergebnisses für Verlauf und Spielerstatistik
 export function summarize(match) {
-  const st = replay(match);
+  const st = replayMatch(match);
   return {
     winner: st.winner,
     sets: st.setsWon,
     legs: match.players.map((_, i) => st.legs.filter((l) => l.winner === i).length),
-    stats: match.players.map((_, i) => playerStats(st, i)),
+    stats: match.players.map((_, i) => statsOf(match, st, i)),
   };
 }
 
@@ -142,6 +147,22 @@ export function finishActive() {
   if (m.tournament) recordTournamentResult(m);
   save();
   return m;
+}
+
+// ---------- Training ----------
+export function newTraining(game, opts, playerId) {
+  D.train = { id: uid(), game, opts: { ...opts }, playerId, created: new Date().toISOString(), darts: [] };
+  save();
+}
+
+export function finishTraining(result) {
+  const t = D.train;
+  t.finished = new Date().toISOString();
+  t.result = result;
+  D.trainings.push(t);
+  D.train = null;
+  save();
+  return t;
 }
 
 // ---------- Turniere ----------

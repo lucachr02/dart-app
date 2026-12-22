@@ -48,8 +48,12 @@ Sie läuft komplett offline, und alle Daten bleiben auf deinem Gerät.
 - **Bestenliste** aller Spieler
 - **Kopf-an-Kopf-Bilanz** gegen jeden Gegner (Spiele zu zweit)
 
-## Geplant
-- **Phase 4 – Training**: Cricket, Around the Clock, Bob's 27, 121, Computergegner, Caller-Ansagen
+## Funktionen (Phase 4: Cricket und Training)
+- **Cricket**: Standard, Cut-Throat oder ohne Punkte, mit MPR (Marks pro Runde) und eigener Statistik
+- **Computergegner** für X01 und Cricket, Stärke von Ø 20 bis Ø 100
+- **Training**: Around the Clock (jedes Feld, Double oder Triple), Bob's 27, 121 Checkout,
+  mit Bestleistungen und Verlauf pro Spieler
+- **Caller-Ansagen** auf Englisch oder Deutsch (unter „Mehr“)
 
 ## Technik
 Reines HTML, CSS und JavaScript (ES-Module) ohne Build-Schritt. Die Daten liegen in IndexedDB,

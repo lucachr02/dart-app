@@ -4,10 +4,14 @@ import { canClearResult, matchLabel } from '../tournament.js';
 import { go } from '../router.js';
 import { actionSheet, confirmDlg, pageHead, sheet, toast, ICON_DOTS, ICON_CHEVRON } from '../ui.js';
 import { esc, fmtNum, fmtDateTime } from '../util.js';
-import { replay, dartLabel, configLabel, formatLabel } from '../x01.js';
+import { isCricket, replayMatch, undoDart } from '../match.js';
+import { cricketTable } from './cricket.js';
+import { dartLabel, configLabel, formatLabel } from '../x01.js';
 import { statsTable } from './game.js';
 import { newRecords } from '../stats.js';
 import { recordText } from './records.js';
+
+const avgText = (m, i) => (isCricket(m) ? `MPR ${fmtNum(m.result.stats[i].mpr)}` : `Ø ${fmtNum(m.result.stats[i].avg)}`);
 
 // "3 : 1" bzw. bei Sets "2 : 1 Sets"
 function scoreLine(m) {
@@ -27,7 +31,7 @@ export function historyView(root) {
         <span class="match-top"><span class="muted small">${esc(fmtDateTime(m.finished))}</span><span class="muted small">${esc(configLabel(m.config))}</span></span>
         ${m.tournament && tournament(m.tournament.id) ? `<span class="small t-tag">🏆 ${esc(tournament(m.tournament.id).name)}</span>` : ''}
         <span class="match-players">${m.players.map((p, i) => `<span class="mp ${r.winner === i && !solo ? 'win' : ''}">${avatar(p, 'xs')}${esc(who(p).name)}
-          <small>Ø ${fmtNum(r.stats[i].avg)}</small></span>`).join('')}</span>
+          <small>${avgText(m, i)}</small></span>`).join('')}</span>
         ${solo ? '' : `<span class="match-score">${esc(scoreLine(m))}</span>`}
       </a>`;
     }).join('')}</section>` : `<section class="card empty-state">
@@ -40,7 +44,7 @@ export function historyView(root) {
 export function matchView(root, id, won) {
   const m = D.matches.find((x) => x.id === id);
   if (!m) { go('#/history', true); return; }
-  const st = replay(m);
+  const st = replayMatch(m);
   const r = m.result;
   const solo = m.players.length === 1;
   const recs = newRecords(m);
@@ -53,7 +57,7 @@ export function matchView(root, id, won) {
     ${won ? `<section class="card winner-card">
       <div class="big-emoji">🏆</div>
       <h2>${solo ? 'Geschafft!' : `${esc(winnerName)} gewinnt!`}</h2>
-      ${solo ? `<p class="muted">${r.stats[0].darts} Darts · Ø ${fmtNum(r.stats[0].avg)}</p>` : ''}
+      ${solo ? `<p class="muted">${r.stats[0].darts} Darts · ${avgText(m, 0)}</p>` : ''}
     </section>` : ''}
     ${t ? `<a class="card t-link row-item" href="#/tournament/${t.id}"><span class="grow"><b>🏆 ${esc(t.name)}</b>
       <span class="muted small">${tm ? esc(matchLabel(t, tm)) : ''}</span></span>${ICON_CHEVRON}</a>` : ''}
@@ -72,8 +76,8 @@ export function matchView(root, id, won) {
       ${recs.map((x) => `<p class="small"><b>${esc(who(m.players[x.i]).name)}</b>: ${recordText(x, m.config.start)}</p>`).join('')}</section>` : ''}
 
     <h3 class="group">Statistik</h3>
-    <section class="card">${statsTable(m.players, r.stats)}</section>
-    ${m.players.length === 2 ? `<a class="card row-item t-link" href="#/h2h/${m.players[0].id}/${m.players[1].id}"><span class="grow"><b>Kopf-an-Kopf-Bilanz</b></span>${ICON_CHEVRON}</a>` : ''}
+    <section class="card">${isCricket(m) ? cricketTable(m.players, r.stats) : statsTable(m.players, r.stats)}</section>
+    ${m.players.length === 2 && !isCricket(m) ? `<a class="card row-item t-link" href="#/h2h/${m.players[0].id}/${m.players[1].id}"><span class="grow"><b>Kopf-an-Kopf-Bilanz</b></span>${ICON_CHEVRON}</a>` : ''}
 
     <h3 class="group">Legs</h3>
     <section class="card list">${st.legs.filter((l) => l.winner != null).map((l, i) => {
@@ -81,7 +85,7 @@ export function matchView(root, id, won) {
       const darts = l.turns.filter((t) => t.p === l.winner).reduce((a, t) => a + t.darts.length, 0);
       return `<button class="list-item row-item" data-leg="${st.legs.indexOf(l)}">
         <span class="grow"><b>${m.config.sets > 1 ? `Set ${l.set + 1} · ` : ''}Leg ${i + 1}: ${esc(who(m.players[l.winner]).name)}</b>
-        <span class="muted small">${darts} Darts · Finish ${ct.before} (${ct.darts.map(dartLabel).join(' ')})</span></span>${ICON_CHEVRON}</button>`;
+        <span class="muted small">${darts} Darts${isCricket(m) ? (m.config.variant === 'none' ? '' : ` · Punkte ${l.score.join(' : ')}`) : ` · Finish ${ct.before} (${ct.darts.map(dartLabel).join(' ')})`}</span></span>${ICON_CHEVRON}</button>`;
     }).join('')}</section>
     ${won ? '<button class="btn ghost block" data-act="undo">Letzten Dart zurücknehmen</button>' : ''}
   `;
@@ -109,7 +113,7 @@ export function matchView(root, id, won) {
       D.matches = D.matches.filter((x) => x !== m);
       delete m.finished;
       delete m.result;
-      m.darts.pop();
+      undoDart(m);
       D.active = m;
       save();
       go('#/game', true);
@@ -128,16 +132,17 @@ export function matchView(root, id, won) {
 
 // Aufnahme für Aufnahme eines Legs
 function showLeg(m, leg) {
+  const ck = isCricket(m);
   sheet({
     title: 'Leg-Verlauf',
     className: 'tall',
     html: `<div class="leg-table">
-      <div class="lt-row head"><span></span><span>Darts</span><span>Punkte</span><span>Rest</span></div>
-      ${leg.turns.map((t) => `<div class="lt-row ${t.checkout ? 'fin' : ''}">
+      <div class="lt-row head"><span></span><span>Darts</span><span>${ck ? 'Marks' : 'Punkte'}</span><span>${ck ? 'Punkte' : 'Rest'}</span></div>
+      ${leg.turns.map((t) => `<div class="lt-row ${t.checkout || (ck && t === leg.turns[leg.turns.length - 1]) ? 'fin' : ''}">
         <span>${avatar(m.players[t.p], 'xs')}</span>
-        <span class="lt-darts">${t.darts.map((d) => `<span class="${d.dead ? 'dead' : ''}">${dartLabel(d)}</span>`).join('')}</span>
-        <span>${t.bust ? '<span class="bust">Bust</span>' : t.points}</span>
-        <b>${t.checkout ? '✔' : t.rest}</b></div>`).join('')}
+        <span class="lt-darts">${t.darts.map((d) => `<span class="${d.dead || (ck && !d.marks) ? 'dead' : ''}">${dartLabel(d)}</span>`).join('')}</span>
+        <span>${ck ? t.marks : t.bust ? '<span class="bust">Bust</span>' : t.points}</span>
+        <b>${ck ? (t.points ? `+${t.points}` : '') : t.checkout ? '✔' : t.rest}</b></div>`).join('')}
     </div>`,
   });
 }

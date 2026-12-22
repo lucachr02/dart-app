@@ -4,11 +4,12 @@ import { go } from '../router.js';
 import { pageHead, ICON_CHEVRON } from '../ui.js';
 import { esc, fmtNum, fmtDate, fmtDateTime } from '../util.js';
 import { aggregate, duels, leaderboard, MIN_AVG_START } from '../stats.js';
+import { isBot } from '../match.js';
 import { configLabel } from '../x01.js';
 import { statsTable } from './game.js';
 
-const NAMES = { finish: 'Höchstes Finish', avg: 'Bester Spiel-Ø', turn: 'Höchste Aufnahme', t180: 'Meiste 180er in einem Spiel', leg: 'Bestes Leg' };
-const value = (kind, v) => (kind === 'avg' ? fmtNum(v) : kind === 'leg' ? `${v} Darts` : v);
+const NAMES = { finish: 'Höchstes Finish', avg: 'Bester Spiel-Ø', turn: 'Höchste Aufnahme', t180: 'Meiste 180er in einem Spiel', leg: 'Bestes Leg', mpr: 'Cricket: bester MPR' };
+const value = (kind, v) => (kind === 'avg' || kind === 'mpr' ? fmtNum(v) : kind === 'leg' ? `${v} Darts` : v);
 
 export const recordText = (r, start) =>
   `${NAMES[r.kind]}${r.kind === 'leg' ? ` (${start})` : ''} <b>${value(r.kind, r.v)}</b> <span class="muted">(bisher ${value(r.kind, r.old)})</span>`;
@@ -27,6 +28,7 @@ export function recordsView(root) {
 }
 
 export function h2hView(root, a, b) {
+  if (isBot(a)) [a, b] = [b, a]; // Zurück führt zum Profil des echten Spielers
   const list = duels(a, b);
   if (!list.length) { go('#/players', true); return; }
   const last = list[list.length - 1];

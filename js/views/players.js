@@ -1,12 +1,14 @@
 // Spielerprofile und ihre Gesamtstatistik
 import { D, save, player, avatar, COLORS, who } from '../store.js';
-import { aggregate, bests, doubles, matchesOf, opponents, startsOf, trend, MIN_AVG_START } from '../stats.js';
+import { aggregate, bests, cricketStats, doubles, matchesOf, opponents, startsOf, trend, MIN_AVG_START } from '../stats.js';
 import { lineChart } from '../chart.js';
 import { go, rerender } from '../router.js';
 import { actionSheet, confirmDlg, pageHead, sheet, toast, ICON_CHEVRON, ICON_DOTS, ICON_PLUS } from '../ui.js';
 import { esc, fmtNum, fmtPct, fmtDate, fmtDateTime } from '../util.js';
 import { askNewPlayer } from './home.js';
 import { seg } from './format.js';
+import { trainingBests, trainScore } from './training.js';
+import { TRAININGS, optsLabel } from '../training.js';
 
 const dblName = (n) => (n === 25 ? 'Bull' : `D${n}`);
 
@@ -45,6 +47,8 @@ export function playerView(root, id) {
   const best = bests(list, id, !!start);
   const dbl = doubles(list, id);
   const opp = opponents(id);
+  const ck = cricketStats(id);
+  const tr = trainingBests(id);
   const recent = [...list].reverse().slice(0, 10);
   const pts = trend(list, id, ui.metric, ui.group);
   const fmtY = (v) => (ui.metric === 'co' ? `${fmtNum(v, 0)} %` : fmtNum(v, 1));
@@ -59,7 +63,7 @@ export function playerView(root, id) {
   root.innerHTML = `
     ${pageHead('', { backHref: '#/players', right: `<button class="icon-btn" data-act="menu" aria-label="Menü">${ICON_DOTS}</button>` })}
     <section class="profile">${avatar(p, 'lg')}<h1>${esc(p.name)}</h1>
-      <p class="muted small">${s.matches} ${s.matches === 1 ? 'Spiel' : 'Spiele'}${s.multi ? ` · ${s.wins} von ${s.multi} gewonnen (${fmtPct(s.wins, s.multi)})` : ''}</p></section>
+      <p class="muted small">${s.matches} X01-${s.matches === 1 ? 'Spiel' : 'Spiele'}${s.multi ? ` · ${s.wins} von ${s.multi} gewonnen (${fmtPct(s.wins, s.multi)})` : ''}</p></section>
     ${starts.length > 1 ? `<div class="stat-filter">${[null, ...starts].map((x) => `<button class="chip ${x === start ? 'on' : ''}" data-start="${x ?? ''}">${x ?? 'Alle'}</button>`).join('')}</div>` : ''}
 
     <h3 class="group">Durchschnitt</h3>
@@ -104,6 +108,19 @@ export function playerView(root, id) {
     <section class="card list">${opp.map((o) => `<a class="list-item row-item" href="#/h2h/${id}/${o.mp.id}">${avatar(o.mp)}
       <span class="grow"><b>${esc(who(o.mp).name)}</b><span class="muted small">${o.games} ${o.games === 1 ? 'Spiel' : 'Spiele'}</span></span>
       <span class="rec-val">${o.wins} : ${o.games - o.wins}</span>${ICON_CHEVRON}</a>`).join('')}</section>` : ''}
+
+    ${ck.matches ? `<h3 class="group">Cricket <span class="muted">${ck.matches} ${ck.matches === 1 ? 'Spiel' : 'Spiele'}</span></h3>
+    <section class="card stats-grid">
+      ${tile('Marks pro Runde (MPR)', fmtNum(ck.mpr))}
+      ${tile('Bester Spiel-MPR', ck.best ? fmtNum(ck.best.v) : '–')}
+      ${tile('Siege', ck.multi ? `${ck.wins}/${ck.multi}` : '–')}
+      ${tile('Beste Runde', ck.bestRound ? `${ck.bestRound} Marks` : '–')}
+    </section>` : ''}
+
+    ${tr.length ? `<h3 class="group">Training <span class="muted">Bestleistungen</span></h3>
+    <section class="card list">${tr.map(({ best: b, n }) => `<a class="list-item row-item" href="#/training/${b.id}">
+      <span class="grow"><b>${esc(TRAININGS[b.game].name)}</b><span class="muted small">${esc([optsLabel(b.game, b.opts), `${n}× gespielt`].filter(Boolean).join(' · '))}</span></span>
+      <span class="rec-val">${trainScore(b)}</span>${ICON_CHEVRON}</a>`).join('')}</section>` : ''}
 
     ${recent.length ? `<h3 class="group">Letzte Spiele</h3>
     <section class="card list">${recent.map((m) => {
@@ -175,7 +192,7 @@ export function playerView(root, id) {
         }),
       });
     } else if (v === 'del') {
-      if (D.active?.players.some((x) => x.id === id)) { toast('Spieler ist im laufenden Spiel'); return; }
+      if (D.active?.players.some((x) => x.id === id) || D.train?.playerId === id) { toast('Spieler ist im laufenden Spiel'); return; }
       if (!(await confirmDlg(`${p.name} löschen? Gespielte Spiele bleiben im Verlauf erhalten.`, { ok: 'Löschen', danger: true }))) return;
       D.players = D.players.filter((x) => x !== p);
       save();

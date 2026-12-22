@@ -598,3 +598,34 @@ body.in-game #main { padding: calc(var(--safe-t) + 4px) 10px calc(var(--safe-b) 
 .card > .seg.full + .seg.full { margin-top: 8px; }
 .card.row-item { display: flex; }
 .card.row-item > * + * { margin-top: 0; }
+
+/* ---------- Phase 4: Cricket, Training, Computer ---------- */
+.mode-seg > button { padding: 9px 4px; font-size: 15px; }
+.icon-btn.lvl { font-size: 22px; font-weight: 700; background: var(--input); width: 34px; height: 34px; }
+.ck-board { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 4px; }
+.ck-row { flex: 1; display: grid; grid-template-columns: 44px repeat(var(--cols), minmax(0, 1fr)); min-height: 28px; }
+.ck-row + .ck-row { border-top: 1px solid var(--border); }
+.ck-row.head { flex: none; }
+.ck-row > b { display: flex; align-items: center; justify-content: center; font-size: 17px; }
+.ck-row.dead { opacity: 0.35; }
+.ck-p { display: flex; flex-direction: column; align-items: center; padding: 5px 2px; min-width: 0; border-radius: 10px 10px 0 0; font-weight: 600; font-size: 13px; }
+.ck-p .pc-name { max-width: 100%; }
+.ck-score { font-size: 24px; line-height: 1.15; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ck-c { display: flex; align-items: center; justify-content: center; }
+.ck-p.active, .ck-c.active { background: var(--acc-soft); }
+.ck-mark { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+.ck-c.closed { color: var(--acc); }
+.tr-pick { display: flex; flex-direction: column; gap: 6px; }
+.tr-pick button { padding: 11px 14px; border-radius: 11px; background: var(--input); font-weight: 600; text-align: left; }
+.tr-pick button.on { background: var(--acc); color: #fff; }
+.tr-main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 6px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+.tr-main p { margin: 0; text-align: center; }
+.tr-main .progress { margin: 0; flex-shrink: 0; }
+.tr-target { font-size: clamp(56px, 13vh, 110px); font-weight: 800; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.tr-tiles { width: 100%; }
+.slot.hit { background: var(--acc); color: #fff; }
+.tr-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tr-keys .kp { height: clamp(90px, 18vh, 150px); font-size: 22px; }
+.tr-hit { background: var(--acc); border-color: var(--acc); color: #fff; }
+.kp.tr-hit:active { background: var(--acc); }
+.mode-seg.seg.full { margin-top: 14px; }

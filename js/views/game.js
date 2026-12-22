@@ -2,8 +2,11 @@
 import { D, save, who, avatar, finishActive, tournament } from '../store.js';
 import { matchLabel } from '../tournament.js';
 import { bests, matchesOf } from '../stats.js';
+import { isBot, undoDart } from '../match.js';
+import { enterGame, botPlayer, gameMenu } from '../play.js';
+import { call } from '../caller.js';
 import { go } from '../router.js';
-import { actionSheet, confirmDlg, sheet, toast, ICON_BACK, ICON_DOTS, ICON_UNDO } from '../ui.js';
+import { sheet, toast, ICON_BACK, ICON_DOTS, ICON_UNDO } from '../ui.js';
 import { esc, fmtNum, fmtPct, vibrate } from '../util.js';
 import { replay, legInfo, playerStats, dartLabel, configLabel, formatLabel } from '../x01.js';
 import { suggestCheckout } from '../checkout.js';
@@ -11,7 +14,7 @@ import { suggestCheckout } from '../checkout.js';
 export function gameView(root) {
   const m = D.active;
   if (!m) { go('#/', true); return; }
-  document.body.classList.add('in-game');
+  const leave = enterGame();
   let mod = 1; // 1 Single, 2 Double, 3 Triple
   let st = replay(m);
   // Bisherige Bestwerte, um neue Rekorde sofort zu melden
@@ -91,6 +94,7 @@ export function gameView(root) {
     root.querySelector('[data-bull]').disabled = mod !== 1; // Double 25 = Bull-Taste
     root.querySelector('[data-act=undo]').disabled = !m.darts.length;
     root.querySelector('.keypad').dataset.mod = mod;
+    bot.next(st);
   };
 
   // Hat der Leg-Gewinner sein höchstes Finish oder bestes Leg verbessert?
@@ -99,6 +103,7 @@ export function gameView(root) {
     const now = playerStats(before, p); // Bestwerte aus früheren Legs dieses Spiels
     const b = prevBest[p];
     const out = [];
+    if (isBot(m.players[p].id)) return out;
     if (b.finish && finish > Math.max(b.finish.v, now.highFinish)) out.push(`höchstes Finish ${finish}`);
     const old = b.legs[m.config.start];
     const darts = legInfo(leg, p).darts;
@@ -117,6 +122,7 @@ export function gameView(root) {
     const lastLeg = st.legs[legsBefore - 1];
     const t = lastLeg.turns[before.leg.turns.length - 1]; // Aufnahme, in die geworfen wurde
     if (st.winner != null) {
+      call(['match', who(m.players[st.winner]).name]);
       save();
       const fin = finishActive();
       go(`#/match/${fin.id}/won`);
@@ -125,9 +131,13 @@ export function gameView(root) {
     if (st.legs.length > legsBefore) {
       const w = who(m.players[lastLeg.winner]).name;
       const ct = lastLeg.turns[lastLeg.turns.length - 1];
+      call(['leg', w]);
       const rec = legRecords(before, lastLeg, ct.before);
       toast(`🎯 Leg an ${w} – ${ct.before} gecheckt${rec.length ? ` · ⭐ Rekord: ${rec.join(', ')}` : ''}`, rec.length ? 4000 : 2600);
     } else if (t.done) {
+      const rest = st.turn.rest;
+      call(t.points ? ['points', t.points] : ['none'],
+        ...(st.turn.opened && suggestCheckout(rest, 3, m.config.outMode) ? [['rest', who(m.players[st.turn.p]).name, rest]] : []));
       if (t.bust) toast('Bust – überworfen!', 1400);
       else if (t.points === 180) toast('🔥 ONE HUNDRED AND EIGHTY!', 2400);
       else if (t.points >= 140) toast(`💪 ${t.points}!`, 1400);
@@ -136,18 +146,20 @@ export function gameView(root) {
     draw();
   };
 
+  const bot = botPlayer(m, throwDart);
+
   const undo = () => {
     if (!m.darts.length) return;
-    m.darts.pop();
-    st = replay(m);
+    st = undoDart(m);
     mod = 1;
     save();
     draw();
   };
 
-  root.addEventListener('click', async (e) => {
+  root.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
+    if (bot.active(st) && !b.dataset.act) return; // der Computer ist dran
     if (b.dataset.mod) {
       const v = Number(b.dataset.mod);
       mod = mod === v ? 1 : v;
@@ -160,40 +172,18 @@ export function gameView(root) {
     } else if (b.dataset.act === 'undo') {
       undo();
     } else if (b.dataset.act === 'menu') {
-      const v = await actionSheet('Spiel', [
-        { label: 'Statistik anzeigen', value: 'stats' },
-        { label: 'Spiel abbrechen', value: 'abort', danger: true, sub: m.tournament ? 'Das Turnierspiel bleibt offen' : 'Das Spiel wird nicht gespeichert' },
-      ]);
-      if (v === 'stats') showLiveStats(m, st);
-      if (v === 'abort' && (await confirmDlg('Spiel wirklich abbrechen? Es wird nicht gespeichert.', { ok: 'Abbrechen', cancel: 'Weiterspielen', danger: true }))) {
-        D.active = null;
-        save();
-        go(m.tournament ? `#/tournament/${m.tournament.id}` : '#/');
-      }
+      gameMenu(m, () => showLiveStats(m, st));
     }
   });
 
   draw();
 
-  // Bildschirm während des Spiels anlassen
-  let lock = null;
-  const requestLock = async () => {
-    try { if (document.visibilityState === 'visible') lock = await navigator.wakeLock?.request('screen'); } catch { /* egal */ }
-  };
-  requestLock();
-  const onVis = () => { if (document.visibilityState === 'visible') requestLock(); };
-  document.addEventListener('visibilitychange', onVis);
-
-  return () => {
-    document.body.classList.remove('in-game');
-    document.removeEventListener('visibilitychange', onVis);
-    try { lock?.release(); } catch { /* egal */ }
-  };
+  return () => { bot.stop(); leave(); };
 }
 
 // Tabelle mit Kennzahlen aller Spieler (auch für den Verlauf genutzt)
 export function statsTable(players, stats, legStart = null) {
-  const rows = [
+  return table(players, stats, [
     ['3-Dart-Ø', (s) => fmtNum(s.avg)],
     ['First 9 Ø', (s) => fmtNum(s.f9)],
     ['Checkout-Quote', (s) => `${fmtPct(s.checkouts, s.attempts)}<small>${s.checkouts}/${s.attempts}</small>`],
@@ -204,7 +194,11 @@ export function statsTable(players, stats, legStart = null) {
     ['140+', (s) => s.t140],
     ['100+', (s) => s.t100],
     ['Darts', (s) => s.darts],
-  ];
+  ]);
+}
+
+// rows: [[Bezeichnung, (Statistik) => Wert]], eine Spalte pro Spieler
+export function table(players, stats, rows) {
   return `<div class="st-table" style="--cols:${players.length}">
     <div class="st-row head"><span></span>${players.map((p) => `<span>${avatar(p, 'xs')}<span class="st-name">${esc(who(p).name)}</span></span>`).join('')}</div>
     ${rows.map(([label, f]) => `<div class="st-row"><span>${label}</span>${stats.map((s) => `<b>${f(s)}</b>`).join('')}</div>`).join('')}

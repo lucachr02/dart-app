@@ -1,9 +1,12 @@
 // Einstieg: Daten laden, Routen registrieren, Service Worker
-import { load } from './store.js';
+import { D, load } from './store.js';
+import { isCricket } from './match.js';
 import { route, render } from './router.js';
 import { applyTheme } from './theme.js';
 import { homeView } from './views/home.js';
 import { gameView } from './views/game.js';
+import { cricketView } from './views/cricket.js';
+import { trainView, trainingView } from './views/training.js';
 import { historyView, matchView } from './views/history.js';
 import { playersView, playerView } from './views/players.js';
 import { recordsView, h2hView } from './views/records.js';
@@ -12,7 +15,9 @@ import { tournamentsView, tournamentView } from './views/tournaments.js';
 import { tournamentNewView } from './views/tournament-new.js';
 
 route(/^#?\/?$/, homeView, 'home');
-route(/^#\/game$/, gameView, 'home');
+route(/^#\/game$/, (root) => (D.active && isCricket(D.active) ? cricketView(root) : gameView(root)), 'home');
+route(/^#\/train$/, trainView, 'home');
+route(/^#\/training\/([^/]+)(?:\/(done))?$/, trainingView, 'home');
 route(/^#\/history$/, historyView, 'history');
 route(/^#\/match\/([^/]+)(?:\/(won))?$/, matchView, 'history');
 route(/^#\/players$/, playersView, 'players');

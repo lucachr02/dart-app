@@ -1,12 +1,14 @@
 // Auswertungen über alle beendeten Spiele: Verlauf, Doppel, Rekorde, Direktvergleich
 import { D, sortedMatches } from './store.js';
 import { replay } from './x01.js';
+import { isBot, isCricket } from './match.js';
 
 // Kurze Spiele (z. B. 101) verzerren den Average und zählen nicht für den Ø-Rekord
 export const MIN_AVG_START = 301;
 
 const idx = (m, id) => m.players.findIndex((p) => p.id === id);
-const chrono = () => sortedMatches().filter((m) => m.result).reverse();
+const finished = () => sortedMatches().filter((m) => m.result).reverse();
+const chrono = () => finished().filter((m) => !isCricket(m)); // nur X01
 
 // Spiele eines Spielers, älteste zuerst; start = nur diese Startpunktzahl
 export function matchesOf(id, start = null) {
@@ -137,9 +139,11 @@ export function bests(list, id, anyStart = false) {
 // Persönliche Rekorde, die in diesem Spiel gebrochen wurden: [{ i, kind, v, old }]
 export function newRecords(match) {
   const out = [];
+  if (isCricket(match)) return out;
   const all = chrono();
   const before = all.slice(0, all.indexOf(match));
   match.players.forEach((p, i) => {
+    if (isBot(p.id)) return;
     const prev = before.filter((m) => idx(m, p.id) >= 0);
     if (!prev.length) return;
     const b = bests(prev, p.id);
@@ -164,8 +168,26 @@ export function leaderboard() {
     { kind: 'avg', top: top((b) => b.avg) },
     { kind: 'turn', top: top((b) => b.turn) },
     { kind: 't180', top: top((b) => b.t180) },
+    { kind: 'mpr', top: D.players.map((p) => ({ p, ...cricketStats(p.id).best })).filter((x) => x.v != null).sort((a, b) => b.v - a.v).slice(0, 3) },
     ...starts.map((s) => ({ kind: 'leg', start: s, top: top((b) => b.legs[s], 1) })),
   ].filter((c) => c.top.length);
+}
+
+// ---------- Cricket ----------
+export function cricketStats(id) {
+  const s = { matches: 0, multi: 0, wins: 0, darts: 0, marks: 0, bestRound: 0, m5: 0, m9: 0, legsWon: 0, legsPlayed: 0, best: null };
+  for (const m of finished()) {
+    const i = idx(m, id);
+    if (i < 0 || !isCricket(m)) continue;
+    const x = m.result.stats[i];
+    s.matches++;
+    if (m.players.length > 1) { s.multi++; if (m.result.winner === i) s.wins++; }
+    for (const k of ['darts', 'marks', 'm5', 'm9', 'legsWon', 'legsPlayed']) s[k] += x[k];
+    s.bestRound = Math.max(s.bestRound, x.bestRound);
+    if (x.mpr && (!s.best || x.mpr > s.best.v)) s.best = { v: x.mpr, m };
+  }
+  s.mpr = s.darts ? (s.marks / s.darts) * 3 : null;
+  return s;
 }
 
 // ---------- Direktvergleich (nur Spiele zu zweit) ----------

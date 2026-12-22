@@ -3,11 +3,11 @@ import { esc } from './util.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
-function niceTicks(min, max, count = 4) {
+function niceTicks(min, max, count = 4, integer = false) {
   if (min === max) { min -= 1; max += 1; }
-  const raw = (max - min) / count;
+  const raw = Math.max((max - min) / count, integer ? 1 : 0);
   const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) || 10 * mag;
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw && (!integer || Number.isInteger(s))) || 10 * mag;
   const lo = Math.floor(min / step) * step;
   const hi = Math.ceil(max / step) * step;
   const ticks = [];
@@ -31,7 +31,7 @@ function showTip(tip, wrap, x, y, html) {
 }
 
 // points: [{ x: Date|number, y: number, label: string (Tooltip-Kopf) }]
-export function lineChart(el, points, { color = 'var(--acc)', fmt = String, fmtX = String, height = 190, zero = false } = {}) {
+export function lineChart(el, points, { color = 'var(--acc)', fmt = String, fmtX = String, height = 190, zero = false, integer = false } = {}) {
   const { width, svg, tip, wrap } = frame(el, height);
   if (!points.length) return;
   const pad = { l: 40, r: 16, t: 22, b: 26 };
@@ -41,7 +41,7 @@ export function lineChart(el, points, { color = 'var(--acc)', fmt = String, fmtX
   let x1 = Math.max(...xs);
   if (x0 === x1) { x0 -= 864e5; x1 += 864e5; }
   const spread = Math.max(...ys) - Math.min(...ys);
-  const ticks = niceTicks(zero ? 0 : Math.min(...ys) - spread * 0.1, Math.max(...ys) + spread * 0.1 || 1, 3);
+  const ticks = niceTicks(zero ? 0 : Math.min(...ys) - spread * 0.1, Math.max(...ys) + spread * 0.1 || 1, 3, integer);
   const y0 = ticks[0];
   const y1 = ticks[ticks.length - 1];
   const X = (v) => pad.l + ((v - x0) / (x1 - x0)) * (width - pad.l - pad.r);

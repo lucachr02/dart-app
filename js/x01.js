@@ -4,6 +4,8 @@
 //
 // Dart: { n: 0–20 oder 25, m: 0 (daneben), 1 (Single), 2 (Double), 3 (Triple) }
 
+import { VARIANTS } from './cricket.js';
+
 export const IN_MODES = { single: 'Single In', double: 'Double In', master: 'Master In' };
 export const OUT_MODES = { double: 'Double Out', single: 'Single Out', master: 'Master Out' };
 
@@ -43,6 +45,7 @@ export function formatLabel(c) {
 }
 
 export function configLabel(c) {
+  if (c.game === 'cricket') return `Cricket · ${VARIANTS[c.variant]}`;
   const parts = [String(c.start)];
   if (c.inMode !== 'single') parts.push(IN_MODES[c.inMode]);
   parts.push(OUT_MODES[c.outMode]);
