@@ -193,27 +193,3 @@ export function startTournamentMatch(t, mid) {
 export function sortedMatches() {
   return [...D.matches].sort((a, b) => (b.finished || b.created).localeCompare(a.finished || a.created));
 }
-
-// Karriere-Statistik eines Spielers über alle beendeten Spiele
-export function careerStats(id) {
-  const s = {
-    matches: 0, wins: 0, darts: 0, points: 0, f9Darts: 0, f9Points: 0, attempts: 0, checkouts: 0,
-    highFinish: 0, bestLeg: null, t100: 0, t140: 0, t180: 0, legsWon: 0, legsPlayed: 0, bestAvg: null, highTurn: 0,
-  };
-  for (const m of D.matches) {
-    const i = m.players.findIndex((p) => p.id === id);
-    if (i < 0 || !m.result) continue;
-    const x = m.result.stats[i];
-    s.matches++;
-    if (m.result.winner === i && m.players.length > 1) s.wins++;
-    for (const k of ['darts', 'points', 'f9Darts', 'f9Points', 'attempts', 'checkouts', 't100', 't140', 't180', 'legsWon', 'legsPlayed']) s[k] += x[k];
-    s.highFinish = Math.max(s.highFinish, x.highFinish);
-    s.highTurn = Math.max(s.highTurn, x.highTurn);
-    if (x.bestLeg != null && (s.bestLeg == null || x.bestLeg < s.bestLeg)) s.bestLeg = x.bestLeg;
-    if (x.avg != null && (s.bestAvg == null || x.avg > s.bestAvg)) s.bestAvg = x.avg;
-  }
-  s.multi = D.matches.filter((m) => m.result && m.players.length > 1 && m.players.some((p) => p.id === id)).length;
-  s.avg = s.darts ? (s.points / s.darts) * 3 : null;
-  s.f9 = s.f9Darts ? (s.f9Points / s.f9Darts) * 3 : null;
-  return s;
-}

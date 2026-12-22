@@ -95,6 +95,7 @@ export function replay(match) {
     // Doppelversuch: Rest war mit genau diesem Dart auscheckbar
     if (turn.opened && isOneDartFinish(turn.rest, c.outMode)) {
       dart.att = true;
+      dart.rest = turn.rest;
       turn.attempts++;
     }
     let counts = turn.opened;

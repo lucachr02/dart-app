@@ -1,6 +1,7 @@
 // Laufendes X01-Spiel: Scoreboard oben, Dart-für-Dart-Eingabe unten
 import { D, save, who, avatar, finishActive, tournament } from '../store.js';
 import { matchLabel } from '../tournament.js';
+import { bests, matchesOf } from '../stats.js';
 import { go } from '../router.js';
 import { actionSheet, confirmDlg, sheet, toast, ICON_BACK, ICON_DOTS, ICON_UNDO } from '../ui.js';
 import { esc, fmtNum, fmtPct, vibrate } from '../util.js';
@@ -13,6 +14,8 @@ export function gameView(root) {
   document.body.classList.add('in-game');
   let mod = 1; // 1 Single, 2 Double, 3 Triple
   let st = replay(m);
+  // Bisherige Bestwerte, um neue Rekorde sofort zu melden
+  const prevBest = m.players.map((p) => bests(matchesOf(p.id), p.id));
 
   root.innerHTML = `
     <div class="game">
@@ -90,6 +93,19 @@ export function gameView(root) {
     root.querySelector('.keypad').dataset.mod = mod;
   };
 
+  // Hat der Leg-Gewinner sein höchstes Finish oder bestes Leg verbessert?
+  const legRecords = (before, leg, finish) => {
+    const p = leg.winner;
+    const now = playerStats(before, p); // Bestwerte aus früheren Legs dieses Spiels
+    const b = prevBest[p];
+    const out = [];
+    if (b.finish && finish > Math.max(b.finish.v, now.highFinish)) out.push(`höchstes Finish ${finish}`);
+    const old = b.legs[m.config.start];
+    const darts = legInfo(leg, p).darts;
+    if (old && darts < Math.min(old.v, now.bestLeg ?? Infinity)) out.push(`bestes Leg ${darts} Darts`);
+    return out;
+  };
+
   const throwDart = (n, mul) => {
     const before = st;
     m.darts.push({ n, m: mul });
@@ -109,7 +125,8 @@ export function gameView(root) {
     if (st.legs.length > legsBefore) {
       const w = who(m.players[lastLeg.winner]).name;
       const ct = lastLeg.turns[lastLeg.turns.length - 1];
-      toast(`🎯 Leg an ${w} – ${ct.before} gecheckt`, 2600);
+      const rec = legRecords(before, lastLeg, ct.before);
+      toast(`🎯 Leg an ${w} – ${ct.before} gecheckt${rec.length ? ` · ⭐ Rekord: ${rec.join(', ')}` : ''}`, rec.length ? 4000 : 2600);
     } else if (t.done) {
       if (t.bust) toast('Bust – überworfen!', 1400);
       else if (t.points === 180) toast('🔥 ONE HUNDRED AND EIGHTY!', 2400);
@@ -175,13 +192,13 @@ export function gameView(root) {
 }
 
 // Tabelle mit Kennzahlen aller Spieler (auch für den Verlauf genutzt)
-export function statsTable(players, stats) {
+export function statsTable(players, stats, legStart = null) {
   const rows = [
     ['3-Dart-Ø', (s) => fmtNum(s.avg)],
     ['First 9 Ø', (s) => fmtNum(s.f9)],
     ['Checkout-Quote', (s) => `${fmtPct(s.checkouts, s.attempts)}<small>${s.checkouts}/${s.attempts}</small>`],
     ['Höchstes Finish', (s) => s.highFinish || '–'],
-    ['Bestes Leg', (s) => (s.bestLeg ? `${s.bestLeg} Darts` : '–')],
+    [`Bestes Leg${legStart ? ` (${legStart})` : ''}`, (s) => (s.bestLeg ? `${s.bestLeg} Darts` : '–')],
     ['Höchste Aufnahme', (s) => s.highTurn || '–'],
     ['180', (s) => s.t180],
     ['140+', (s) => s.t140],

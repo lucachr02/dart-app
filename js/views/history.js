@@ -6,6 +6,8 @@ import { actionSheet, confirmDlg, pageHead, sheet, toast, ICON_DOTS, ICON_CHEVRO
 import { esc, fmtNum, fmtDateTime } from '../util.js';
 import { replay, dartLabel, configLabel, formatLabel } from '../x01.js';
 import { statsTable } from './game.js';
+import { newRecords } from '../stats.js';
+import { recordText } from './records.js';
 
 // "3 : 1" bzw. bei Sets "2 : 1 Sets"
 function scoreLine(m) {
@@ -41,6 +43,7 @@ export function matchView(root, id, won) {
   const st = replay(m);
   const r = m.result;
   const solo = m.players.length === 1;
+  const recs = newRecords(m);
   const winnerName = r.winner != null ? who(m.players[r.winner]).name : '';
   const t = m.tournament && tournament(m.tournament.id);
   const tm = t && t.matches.find((x) => x.id === m.tournament.mid);
@@ -65,8 +68,12 @@ export function matchView(root, id, won) {
       <button class="btn primary grow" data-act="rematch">Revanche</button>
       <a class="btn secondary grow" href="#/">Startseite</a></div>` : ''}
 
+    ${recs.length ? `<section class="card rec-card"><b>⭐ Neue persönliche Rekorde</b>
+      ${recs.map((x) => `<p class="small"><b>${esc(who(m.players[x.i]).name)}</b>: ${recordText(x, m.config.start)}</p>`).join('')}</section>` : ''}
+
     <h3 class="group">Statistik</h3>
     <section class="card">${statsTable(m.players, r.stats)}</section>
+    ${m.players.length === 2 ? `<a class="card row-item t-link" href="#/h2h/${m.players[0].id}/${m.players[1].id}"><span class="grow"><b>Kopf-an-Kopf-Bilanz</b></span>${ICON_CHEVRON}</a>` : ''}
 
     <h3 class="group">Legs</h3>
     <section class="card list">${st.legs.filter((l) => l.winner != null).map((l, i) => {

@@ -337,7 +337,6 @@ textarea.input { resize: vertical; }
 .stats-grid b { font-size: 18px; }
 .stats-grid span { font-size: 12px; color: var(--muted); }
 button.set-line-row { width: 100%; text-align: left; font-size: 16px; }
-.chart-tip[hidden] { display: none; }
 a.list-item { color: var(--text); }
 .check-row { display: flex; align-items: center; gap: 10px; font-size: 16px; }
 .check-row input { width: 22px; height: 22px; accent-color: var(--acc); }
@@ -569,3 +568,33 @@ body.in-game #main { padding: calc(var(--safe-t) + 4px) 10px calc(var(--safe-b) 
 .br-p span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .br-p.win { font-weight: 700; background: var(--acc-soft); }
 .br-p b { font-variant-numeric: tabular-nums; }
+
+/* ---------- Phase 3: Statistik ---------- */
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; touch-action: pan-y; overflow: visible; }
+.chart .grid { stroke: var(--border); stroke-width: 1; }
+.chart .base { stroke: var(--muted); stroke-width: 1; opacity: 0.5; }
+.chart .axis { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .val { fill: var(--text); font-size: 12px; font-weight: 700; }
+.chart .mk { stroke: var(--card); stroke-width: 2; }
+.chart .hl { stroke: var(--card); stroke-width: 2; }
+.chart .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart-tip {
+  position: absolute; z-index: 2; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center;
+  background: var(--text); color: var(--bg);
+  padding: 5px 9px; border-radius: 8px; font-size: 12px; white-space: nowrap;
+}
+.chart-tip b { font-size: 14px; }
+.chart-tip[hidden] { display: none; }
+.stat-filter { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.dbl-row { display: grid; grid-template-columns: 40px 1fr 58px 48px; align-items: center; gap: 8px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.dbl-row > :nth-child(n+3) { text-align: right; }
+.dbl-track { height: 12px; border-radius: 4px; background: var(--input); overflow: hidden; }
+.dbl-bar { display: block; height: 100%; background: var(--acc); border-radius: 0 4px 4px 0; }
+.rec-val { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rec-card { background: rgba(245, 179, 1, 0.14); border-color: transparent; }
+.rec-card p { margin: 0; }
+.card > .seg.full + .seg.full { margin-top: 8px; }
+.card.row-item { display: flex; }
+.card.row-item > * + * { margin-top: 0; }

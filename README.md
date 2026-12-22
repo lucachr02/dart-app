@@ -40,8 +40,15 @@ Sie läuft komplett offline, und alle Daten bleiben auf deinem Gerät.
 - Spielplan mit „Als Nächstes“, Tabellen, Turnierbaum, Turnierstatistik und Siegerpodest
 - Turnierspiele werden direkt im Zähler gespielt; alternativ **Ergebnis von Hand eintragen**
 
+## Funktionen (Phase 3: Statistik)
+- **Verlaufsdiagramm** pro Spieler: 3-Dart-Ø, First 9 oder Checkout-Quote, pro Spiel, Woche oder Monat
+- **Filter nach Startpunktzahl** (z. B. nur 501)
+- **Doppel-Statistik**: Trefferquote und Versuche für jedes Doppel
+- **Rekorde** mit Datum und Link zum Spiel, Meldung bei neuen Rekorden im Spiel und auf der Ergebnisseite
+- **Bestenliste** aller Spieler
+- **Kopf-an-Kopf-Bilanz** gegen jeden Gegner (Spiele zu zweit)
+
 ## Geplant
-- **Phase 3 – Statistik**: Verlaufsdiagramme, Doppel-Statistik, Rekorde, Kopf-an-Kopf-Bilanz
 - **Phase 4 – Training**: Cricket, Around the Clock, Bob's 27, 121, Computergegner, Caller-Ansagen
 
 ## Technik

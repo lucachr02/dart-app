@@ -1,5 +1,6 @@
 // Neues Turnier: Modus, Spieler, alle Optionen und Spielformate je Runde
-import { D, save, player, avatar, tourDraft, careerStats } from '../store.js';
+import { D, save, player, avatar, tourDraft } from '../store.js';
+import { aggregate, matchesOf } from '../stats.js';
 import { go } from '../router.js';
 import { pageHead, toast, ICON_X, ICON_UP, ICON_PLUS, ICON_CHEVRON } from '../ui.js';
 import { esc } from '../util.js';
@@ -206,7 +207,7 @@ export function tournamentNewView(root) {
       }
     } else if (d.act === 'create') {
       let entrants = dr.playerIds.map(player);
-      if (S.seeding === 'avg') entrants = [...entrants].sort((a, b) => (careerStats(b.id).avg || 0) - (careerStats(a.id).avg || 0));
+      if (S.seeding === 'avg') entrants = [...entrants].sort((a, b) => (aggregate(matchesOf(b.id), b.id).avg || 0) - (aggregate(matchesOf(a.id), a.id).avg || 0));
       // Nur Runden-Ausnahmen behalten, die es gibt
       const keys = koRoundKeys(Math.max(koSize(S, entrants.length), 2), S);
       for (const k of Object.keys(S.formats.rounds)) if (!keys.includes(k)) delete S.formats.rounds[k];
