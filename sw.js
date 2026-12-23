@@ -1,6 +1,6 @@
 // Service Worker: macht die App offline nutzbar.
 // Bei jeder neuen Version VERSION erhöhen, damit iPhones das Update laden.
-const VERSION = 'darts-v1.5.0';
+const VERSION = 'darts-v1.5.1';
 const ASSETS = [
   './',
   './index.html',

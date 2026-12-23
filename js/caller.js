@@ -6,13 +6,13 @@ export const VOICES = {
   arthur: { name: 'Arthur', info: 'Klassisch und ausgewogen' },
   lewis: { name: 'Lewis', info: 'Die tiefste Stimme, eher langsam' },
   daniel: { name: 'Daniel', info: 'Etwas schneller und heller' },
-  fred: { name: 'Fred', info: 'Zieht hohe Scores am stärksten in die Länge' },
+  fred: { name: 'Fred', info: 'Am lebhaftesten betont' },
   emma: { name: 'Emma', info: 'Frauenstimme' },
 };
 
 // Eigener Zwischenspeicher, damit App-Updates die Stimmen nicht löschen (siehe sw.js).
 // Neue Aufnahmen: Nummer hier erhöhen.
-const CACHE = 'darts-audio-1';
+const CACHE = 'darts-audio-2';
 
 const packs = {};
 export function loadVoice(v = D.settings.caller) {

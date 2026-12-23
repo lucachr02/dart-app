@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-# Name: (Kokoro-Stimme, Sprechtempo, Tonhöhe, Lautmalerei/Dehnung)
+# Name: (Kokoro-Stimme, Sprechtempo, Tonhöhe, Lebhaftigkeit der Betonung)
 VOICES = {
     'arthur': ('bm_george', 0.97, 1.00, 1.0),
     'lewis': ('bm_lewis', 0.92, 1.05, 0.9),
@@ -78,31 +78,16 @@ def after_pause(a, sr):
 
 
 def perform(a, sr, energy, pitch, drama):
-    """Zieht das letzte Wort in die Länge und hebt die Stimme an, wie beim Ausrufen"""
+    """Hebt die Stimme beim Ausrufen leicht an. Bewusst ohne Dehnung: Gezogene Ansagen klangen gestöhnt."""
     import pyworld as pw
     a = a.astype(np.float64)
     f0, t = pw.harvest(a, sr, f0_floor=60, f0_ceil=450)
     sp, ap = pw.cheaptrick(a, f0, t, sr), pw.d4c(a, f0, t, sr)
-    n = len(f0)
-    x = np.arange(n) / n
-    late = np.clip((x - 0.5) / 0.15, 0, 1) * np.clip((0.94 - x) / 0.05, 0, 1)  # hinterer Teil ohne Auslaut
-    voiced = np.convolve((f0 > 0).astype(float), np.ones(9) / 9, 'same')
-    stretch = 1 + late * voiced * energy * 1.1 * drama
-    pos = np.concatenate([[0], np.cumsum(stretch)[:-1]])
-    idx = np.interp(np.arange(int(pos[-1])), pos, np.arange(n))
-    near = np.minimum(np.round(idx).astype(int), n - 1)
-    lo = idx.astype(int)
-    w = (idx - lo)[:, None]
-    hi = np.minimum(lo + 1, n - 1)
-    f = f0[near]
-    v = f > 0
+    v = f0 > 0
     if v.any():
-        mid = np.exp(np.log(f[v]).mean())
-        y = np.linspace(0, 1, len(f))
-        lift = pitch * (1 + energy * (0.12 + 0.22 * drama * np.sin(np.pi * np.clip((y - 0.35) / 0.65, 0, 1))))
-        f = np.where(v, mid * (np.maximum(f, 1) / mid) ** (1 + 0.15 * energy) * lift, 0)
-    mix = lambda m: np.ascontiguousarray(np.exp(np.log(m[lo] + 1e-16) * (1 - w) + np.log(m[hi] + 1e-16) * w))
-    return pw.synthesize(f, mix(sp), np.clip(mix(ap), 0, 1), sr)
+        mid = np.exp(np.log(f0[v]).mean())
+        f0 = np.where(v, mid * (np.maximum(f0, 1) / mid) ** (1 + 0.15 * energy * drama) * pitch * (1 + 0.08 * energy), 0)
+    return pw.synthesize(f0, sp, ap, sr)
 
 
 # Einzelne Aufnahmen, die sonst undeutlich wären: 'stimme/id': [Tempofaktor, Energie, Satzzeichen, Vorsatz, Schnitt in s]
@@ -133,7 +118,7 @@ def make(job):
         return
     out.parent.mkdir(parents=True, exist_ok=True)
     lead = fix[3] if fix and len(fix) > 3 else ''
-    a, sr = K.create(lead + text, voice=voice, speed=speed * (1 - 0.18 * energy), lang='en-gb')
+    a, sr = K.create(lead + text, voice=voice, speed=speed, lang='en-gb')
     if lead:
         a = trim(a, sr)
         a = a[int(fix[4] * sr):] if len(fix) > 4 else after_pause(a, sr)
