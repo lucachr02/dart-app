@@ -4,7 +4,7 @@ import { matchLabel } from '../tournament.js';
 import { bests, matchesOf } from '../stats.js';
 import { isBot, throwOrder, undoDart } from '../match.js';
 import { enterGame, botPlayer, gameMenu } from '../play.js';
-import { call } from '../caller.js';
+import { call, loadVoice } from '../caller.js';
 import { go } from '../router.js';
 import { sheet, toast, ICON_BACK, ICON_DOTS, ICON_UNDO } from '../ui.js';
 import { esc, fmtNum, fmtPct, vibrate } from '../util.js';
@@ -134,7 +134,7 @@ export function gameView(root) {
     const lastLeg = st.legs[legsBefore - 1];
     const t = lastLeg.turns[before.leg.turns.length - 1]; // Aufnahme, in die geworfen wurde
     if (st.winner != null) {
-      call(['match', who(m.players[st.winner]).name]);
+      call(['match']);
       save();
       const fin = finishActive();
       go(`#/match/${fin.id}/won`);
@@ -143,13 +143,14 @@ export function gameView(root) {
     if (st.legs.length > legsBefore) {
       const w = who(m.players[lastLeg.winner]).name;
       const ct = lastLeg.turns[lastLeg.turns.length - 1];
-      call(['leg', w]);
+      const setWon = lastLeg.set !== st.leg.set;
+      call(setWon ? ['set', lastLeg.set + 1] : ['leg', before.legsWon.reduce((a, b) => a + b, 0) + 1]);
       const rec = legRecords(before, lastLeg, ct.before);
       toast(`🎯 Leg an ${w} – ${ct.before} gecheckt${rec.length ? ` · ⭐ Rekord: ${rec.join(', ')}` : ''}`, rec.length ? 4000 : 2600);
     } else if (t.done) {
       const rest = st.turn.rest;
       call(t.points ? ['points', t.points] : ['none'],
-        ...(st.turn.opened && suggestCheckout(rest, 3, m.config.outMode) ? [['rest', who(m.players[st.turn.p]).name, rest]] : []));
+        ...(st.turn.opened && suggestCheckout(rest, 3, m.config.outMode) ? [['rest', rest]] : []));
       if (t.bust) toast('Bust – überworfen!', 1400);
       else if (t.points === 180) toast('🔥 ONE HUNDRED AND EIGHTY!', 2400);
       else if (t.points >= 140) toast(`💪 ${t.points}!`, 1400);
@@ -189,6 +190,8 @@ export function gameView(root) {
   });
 
   draw();
+  loadVoice().catch(() => {});
+  if (!m.darts.length) call(['on']);
 
   return () => { bot.stop(); leave(); };
 }

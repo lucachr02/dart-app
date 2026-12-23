@@ -53,7 +53,8 @@ Sie läuft komplett offline, und alle Daten bleiben auf deinem Gerät.
 - **Computergegner** für X01 und Cricket, Stärke von Ø 20 bis Ø 100
 - **Training**: Around the Clock (jedes Feld, Double oder Triple), Bob's 27, 121 Checkout,
   mit Bestleistungen und Verlauf pro Spieler
-- **Caller-Ansagen** auf Englisch oder Deutsch (unter „Mehr“)
+- **Caller-Ansagen** auf Englisch mit fünf Stimmen (unter „Mehr“). Die Aufnahmen in `audio/` sind
+  computererzeugt ([Kokoro](https://github.com/hexgrad/kokoro), Apache 2.0) mit `tools/caller-voices.py`
 
 ## iPad und persönliche Checkout-Wege
 - **iPad-Ansicht** ab 740 px Breite: im Querformat Punktestände links, Eingabe rechts; das iPhone behält seine Ansicht

@@ -7,7 +7,7 @@ import { NUMBERS, VARIANTS, replay, playerStats } from '../cricket.js';
 import { dartLabel, formatLabel } from '../x01.js';
 import { throwOrder, undoDart } from '../match.js';
 import { enterGame, botPlayer, gameMenu } from '../play.js';
-import { call } from '../caller.js';
+import { call, loadVoice } from '../caller.js';
 import { table } from './game.js';
 
 const MARK = [
@@ -84,7 +84,7 @@ export function cricketView(root) {
     mod = 1;
     vibrate(15);
     if (st.winner != null) {
-      call(['match', names[st.winner]]);
+      call(['match']);
       save();
       go(`#/match/${finishActive().id}/won`);
       return;
@@ -92,7 +92,7 @@ export function cricketView(root) {
     const leg = st.legs[before.legs.length - 1];
     const t = leg.turns[before.leg.turns.length - 1];
     if (leg.winner != null) {
-      call(['leg', names[leg.winner]]);
+      call(['leg', before.legs.length]);
       toast(`🎯 Leg an ${names[leg.winner]}`, 2600);
     } else if (t.done && t.marks === 9) toast('🔥 9 Marks!', 2400);
     else if (t.done && t.marks >= 5) toast(`💪 ${t.marks} Marks!`, 1400);
@@ -123,6 +123,8 @@ export function cricketView(root) {
   });
 
   draw();
+  loadVoice().catch(() => {});
+  if (!m.darts.length) call(['on']);
   return () => { bot.stop(); leave(); };
 }
 

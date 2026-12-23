@@ -1,6 +1,6 @@
 // Service Worker: macht die App offline nutzbar.
 // Bei jeder neuen Version VERSION erhöhen, damit iPhones das Update laden.
-const VERSION = 'darts-v1.4.0';
+const VERSION = 'darts-v1.5.0';
 const ASSETS = [
   './',
   './index.html',
@@ -48,7 +48,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('darts-v') && k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -57,6 +57,7 @@ self.addEventListener('activate', (e) => {
 // Keller) nach 2,5 s bzw. ohne Netz sofort die gespeicherte Version.
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  if (req.url.includes('/audio/')) return; // Stimmen verwaltet js/caller.js selbst
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith((async () => {
     const cached = await caches.match(req, { ignoreSearch: true }) ||

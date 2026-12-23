@@ -4,7 +4,7 @@ import { rerender } from '../router.js';
 import { confirmDlg, toast, shareFile } from '../ui.js';
 import { applyTheme } from '../theme.js';
 import { esc } from '../util.js';
-import { call } from '../caller.js';
+import { VOICES, call, loadVoice } from '../caller.js';
 
 export function settingsView(root) {
   const s = D.settings;
@@ -21,8 +21,9 @@ export function settingsView(root) {
 
     <h3 class="group">Caller</h3>
     <section class="card settings">
-      <div class="set-line-row"><span>Ansagen</span>${seg('caller', s.caller, [['off', 'Aus'], ['en', 'Englisch'], ['de', 'Deutsch']])}</div>
-      <p class="muted small">Sagt bei X01 jede Aufnahme und den Rest an, sobald er checkbar ist, bei X01 und Cricket außerdem gewonnene Legs und Spiele. Auf dem iPhone muss dafür der Ton an sein.</p>
+      <div class="chips wrap">${[['off', 'Aus'], ...Object.entries(VOICES).map(([k, v]) => [k, v.name])].map(([k, l]) => `<button class="chip ${s.caller === k ? 'on' : ''}" data-voice="${k}">${l}</button>`).join('')}</div>
+      ${VOICES[s.caller] ? `<p class="small">${VOICES[s.caller].info}</p>` : ''}
+      <p class="muted small">Tippe auf eine Stimme, um sie zu hören. Angesagt werden bei X01 jede Aufnahme und der Rest, sobald er checkbar ist, bei X01 und Cricket außerdem gewonnene Legs, Sets und Spiele. Jede Stimme wird einmal geladen (rund 5 MB) und geht danach auch offline. Auf dem iPhone muss der Ton an sein (Stummschalter aus).</p>
     </section>
 
     <h3 class="group">Daten</h3>
@@ -47,10 +48,18 @@ export function settingsView(root) {
     if (!b) return;
     if (b.dataset.set) {
       s[b.dataset.set] = b.dataset.v;
-      if (b.dataset.set === 'theme') applyTheme();
-      else call(['test']);
+      applyTheme();
       save();
       rerender();
+      return;
+    }
+    if (b.dataset.voice) {
+      s.caller = b.dataset.voice;
+      save();
+      rerender();
+      if (s.caller === 'off') return;
+      call(['points', 180]);
+      loadVoice().catch(() => toast('Stimme konnte nicht geladen werden. Bist du online?'));
       return;
     }
     const act = b.dataset.act;

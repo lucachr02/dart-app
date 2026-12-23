@@ -16,7 +16,7 @@ export function defaultData() {
       theme: 'system',
       // Zuletzt gewählte Spieleinstellungen
       last: { start: 501, inMode: 'single', outMode: 'double', legs: 3, sets: 1, playerIds: [], game: 'x01', variant: 'standard', train: { game: 'clock', playerId: null, opts: {} } },
-      caller: 'off', // off | en | de
+      caller: 'off', // off oder Stimme aus caller.js
       // Entwurf für das nächste Turnier
       tour: null,
     },
@@ -38,6 +38,7 @@ function migrate(d) {
   for (const k of ['players', 'matches', 'tournaments', 'trainings']) if (!Array.isArray(d[k])) d[k] = [];
   if (d.active === undefined) d.active = null;
   if (d.train === undefined) d.train = null;
+  if (['en', 'de'].includes(d.settings.caller)) d.settings.caller = 'arthur'; // frühere Gerätestimmen
   d.version = SCHEMA_VERSION;
   return d;
 }
