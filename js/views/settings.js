@@ -1,10 +1,29 @@
 // Einstellungen, Backup, Info
-import { D, save, flush, replaceData, isValidBackup, defaultData } from '../store.js';
+import { D, save, flush, replaceData, isValidBackup, defaultData, previewMerge, applyMerge } from '../store.js';
 import { rerender } from '../router.js';
-import { confirmDlg, toast, shareFile } from '../ui.js';
+import { actionSheet, confirmDlg, toast, shareFile } from '../ui.js';
 import { applyTheme } from '../theme.js';
 import { esc } from '../util.js';
 import { VOICES, call, loadVoice } from '../caller.js';
+
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+async function merge(data) {
+  const p = previewMerge(data);
+  const parts = [
+    p.matches.length && count(p.matches.length, 'Spiel', 'Spiele'),
+    p.trainings.length && count(p.trainings.length, 'Training', 'Trainings'),
+    p.tournaments.length && count(p.tournaments.length, 'Turnier', 'Turniere'),
+    p.updated.length && count(p.updated.length, 'neuerer Turnierstand', 'neuere Turnierstände'),
+    p.players.length && `${count(p.players.length, 'neuer Spieler', 'neue Spieler')} (${p.players.map((x) => x.name).join(', ')})`,
+  ].filter(Boolean);
+  if (!parts.length) { toast('Alles schon vorhanden ✅'); return; }
+  const hint = p.players.length ? ' Heißt jemand davon hier nur anders? Dann abbrechen und die Namen vorher auf beiden Geräten gleich schreiben.' : '';
+  if (!(await confirmDlg(`Dazu kommen: ${parts.join(', ')}.${hint}`, { ok: 'Zusammenführen' }))) return;
+  await applyMerge(p);
+  toast('Zusammengeführt ✅');
+  rerender();
+}
 
 export function settingsView(root) {
   const s = D.settings;
@@ -30,6 +49,7 @@ export function settingsView(root) {
     <section class="card settings">
       <p class="muted small">Alle Daten bleiben auf diesem Gerät. Sichere sie ab und zu als Datei,
         z. B. in iCloud Drive (Teilen → „In Dateien sichern“).</p>
+      <p class="muted small">Zwei Geräte abgleichen: hier exportieren, Datei aufs andere Gerät schicken, dort importieren und „Zusammenführen“ wählen. Danach dasselbe in die andere Richtung.</p>
       <button class="btn secondary block" data-act="backup">Backup exportieren</button>
       <button class="btn secondary block" data-act="restore">Backup importieren</button>
       <input type="file" accept="application/json,.json" hidden data-file>
@@ -85,6 +105,12 @@ export function settingsView(root) {
     try {
       const data = JSON.parse(await f.files[0].text());
       if (!isValidBackup(data)) throw new Error('invalid');
+      const choice = await actionSheet('Backup importieren', [
+        { label: 'Zusammenführen', value: 'merge', sub: 'Fehlende Spiele kommen dazu, deine bleiben erhalten' },
+        { label: 'Alles ersetzen', value: 'replace', danger: true, sub: 'Deine aktuellen Daten werden überschrieben' },
+      ]);
+      if (choice === 'merge') return void (await merge(data));
+      if (choice !== 'replace') return;
       const ok = await confirmDlg(`Backup mit ${data.players.length} Spielern und ${data.matches.length} Spielen laden? Deine aktuellen Daten werden ersetzt.`, { ok: 'Wiederherstellen', danger: true });
       if (!ok) return;
       await replaceData(data);

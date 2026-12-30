@@ -2,6 +2,7 @@
 import * as db from './db.js';
 import { uid } from './util.js';
 import { replayMatch, statsOf, isBot, botLevel } from './match.js';
+import { planMerge } from './merge.js';
 import { defaultSettings, isFinished, resolve, formatFor } from './tournament.js';
 
 export const SCHEMA_VERSION = 1;
@@ -74,6 +75,19 @@ window.addEventListener('pagehide', flush);
 
 export function replaceData(d) {
   D = migrate(d);
+  return flush();
+}
+
+// Vorschau, was ein Backup beim Zusammenführen dazubringt
+export const previewMerge = (d) => planMerge(D, migrate(d));
+
+export function applyMerge(plan) {
+  const newer = new Map(plan.updated.map((t) => [t.id, t]));
+  D.players = [...D.players, ...plan.players];
+  D.matches = [...D.matches, ...plan.matches];
+  D.trainings = [...D.trainings, ...plan.trainings];
+  D.tournaments = [...D.tournaments.map((t) => newer.get(t.id) || t), ...plan.tournaments];
+  save();
   return flush();
 }
 

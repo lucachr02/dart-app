@@ -24,7 +24,7 @@ Sie läuft komplett offline, und alle Daten bleiben auf deinem Gerät.
 - **Spielerprofile** mit Gesamtstatistik und Siegquote
 - **Revanche** mit einem Tipp (Anwurf wechselt)
 - Laufendes Spiel übersteht das Schließen der App, Bildschirm bleibt während des Spiels an
-- Dark Mode, **Backup** als JSON-Datei
+- Dark Mode, **Backup** als JSON-Datei, auch zum Zusammenführen zweier Geräte
 
 ## Funktionen (Phase 2: Turniere)
 - **Drei Modi**: Liga (jeder gegen jeden), K.-o.-System, Gruppenphase mit anschließendem K.-o.
