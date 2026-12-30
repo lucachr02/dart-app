@@ -27,7 +27,7 @@ Sie läuft komplett offline, und alle Daten bleiben auf deinem Gerät.
 - Dark Mode, **Backup** als JSON-Datei, auch zum Zusammenführen zweier Geräte
 
 ## Funktionen (Phase 2: Turniere)
-- **Drei Modi**: Liga (jeder gegen jeden), K.-o.-System, Gruppenphase mit anschließendem K.-o.
+- **Drei Modi**: Liga (jeder gegen jeden oder feste Anzahl Spiele pro Spieler), K.-o.-System, Gruppenphase mit anschließendem K.-o.
 - **Liga/Gruppen**: Anzahl Gruppen, wie viele pro Gruppe weiterkommen, 1–4 Durchgänge
   (Hin- und Rückrunde), Punkte für Sieg und Niederlage, optional Playoffs nach der Liga
 - **Tiebreaker** frei wähl- und sortierbar: Leg-Differenz, direkter Vergleich, gewonnene Legs, Average

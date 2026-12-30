@@ -13,7 +13,7 @@ import { editFormat, fmtSummary, seg, stepper } from './format.js';
 const MAX = 64;
 
 const MODE_INFO = {
-  league: 'Jeder spielt gegen jeden. Optional entscheiden danach Playoffs.',
+  league: 'Alle spielen in einer Tabelle, jeder gegen jeden oder mit fester Anzahl Spiele. Optional entscheiden danach Playoffs.',
   ko: 'Wer verliert, scheidet aus. Mit Doppel-K.-o. erst nach der zweiten Niederlage.',
   groups: 'Erst Gruppen mit jeder gegen jeden, die Besten spielen danach im K.-o.-System.',
 };
@@ -31,7 +31,7 @@ function countMatches(s, n) {
   let c = 0;
   if (s.mode !== 'ko') {
     const sizes = s.mode === 'league' ? [n] : groupSizes(n, s.groups);
-    c += sizes.reduce((a, k) => a + rr(k), 0);
+    c += s.mode === 'league' && s.games ? (n * s.games) / 2 : sizes.reduce((a, k) => a + rr(k), 0);
   }
   const k = koSize(s, n);
   if (k >= 2) {
@@ -95,7 +95,11 @@ export function tournamentNewView(root) {
           <div class="set-line-row"><span>Anzahl Gruppen</span>${stepper('groups', S.groups, 1, 16)}</div>
           ${n >= 2 ? `<p class="muted small">Gruppengrößen: ${groupSizes(n, S.groups).join(', ')}</p>` : ''}
           <div class="set-line-row"><span>Weiter pro Gruppe</span>${stepper('advance', S.advance, 1, 8)}</div>` : ''}
-        <div class="set-line-row"><span>Durchgänge <span class="muted small">(${roundsLabel(S.rounds)})</span></span>${stepper('rounds', S.rounds, 1, 4)}</div>
+        ${S.mode === 'league' ? `<div class="setup-row"><span>Spielplan</span>
+          ${seg('plan', S.games ? 'fixed' : 'all', [['all', 'Jeder gegen jeden'], ['fixed', 'Feste Anzahl Spiele']])}</div>` : ''}
+        ${S.mode === 'league' && S.games ? `<div class="set-line-row"><span>Spiele pro Spieler</span>${stepper('games', S.games, 1, Math.max(1, n - 1))}</div>
+          <p class="muted small">Die Gegner werden ausgelost, niemand trifft zweimal auf denselben.</p>`
+        : `<div class="set-line-row"><span>Durchgänge <span class="muted small">(${roundsLabel(S.rounds)})</span></span>${stepper('rounds', S.rounds, 1, 4)}</div>`}
         <div class="set-line-row"><span>Punkte für Sieg</span>${stepper('winPts', S.winPts, 1, 5)}</div>
         <div class="set-line-row"><span>Punkte für Niederlage</span>${stepper('lossPts', S.lossPts, 0, S.winPts - 1)}</div>
         ${S.mode === 'league' ? `<div class="setup-row"><span>Playoffs danach</span>
@@ -171,6 +175,10 @@ export function tournamentNewView(root) {
     if (d.mode) {
       S.mode = d.mode;
       if (S.mode === 'league' && S.playoffs > dr.playerIds.length) S.playoffs = 0;
+    } else if (d.plan) {
+      const n = dr.playerIds.length;
+      if (d.plan === 'all') S.games = 0;
+      else if (!S.games) S.games = n % 2 ? (n > 4 ? 4 : 2) : n > 3 || !n ? 3 : 1;
     } else if (d.playoffs != null) S.playoffs = Number(d.playoffs);
     else if (d.kopairing) S.koPairing = d.kopairing;
     else if (d.seeding) S.seeding = d.seeding;

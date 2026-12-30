@@ -37,6 +37,7 @@ export function defaultSettings(fmt = DEFAULT_FMT) {
     // Gruppenphase / Liga
     groups: 2,
     rounds: 1, // 1 = Hinrunde, 2 = Hin- und Rückrunde, ...
+    games: 0, // Liga: 0 = jeder gegen jeden, sonst feste Anzahl Spiele pro Spieler
     winPts: 2,
     lossPts: 0,
     tiebreak: ['diff', 'h2h', 'won', 'avg'],
@@ -101,6 +102,10 @@ export function groupSizes(n, g) {
 // Prüft die Einstellungen, liefert Fehlermeldung oder null
 export function validate(s, n) {
   if (n < 2) return 'Mindestens 2 Spieler auswählen';
+  if (s.mode === 'league' && s.games) {
+    if (s.games > n - 1) return `Bei ${n} Spielern sind höchstens ${n - 1} Spiele pro Spieler möglich, sonst gibt es Paarungen doppelt`;
+    if (n % 2 && s.games % 2) return `Bei ${n} Spielern gehen ${s.games} Spiele pro Spieler nicht für alle auf. Nimm eine gerade Anzahl oder einen Spieler mehr bzw. weniger.`;
+  }
   if (s.mode === 'league' && s.playoffs && (s.playoffs > n || s.playoffs < 2)) return 'Zu wenige Spieler für diese Playoffs';
   if (s.mode === 'groups') {
     if (s.groups < 1) return 'Mindestens eine Gruppe';
@@ -133,6 +138,41 @@ function roundRobin(ids, rounds) {
     }
   }
   return out;
+}
+
+// Jeder hat genau k Spiele gegen k verschiedene, ausgeloste Gegner.
+// Geht nur auf, wenn n * k gerade ist (siehe validate).
+export function limitedRounds(ids, k) {
+  const list = shuffle(ids);
+  const n = list.length;
+  let games = [];
+  if (n % 2 === 0) {
+    // k Spieltage der Kreis-Methode: an jedem spielt jeder genau einmal
+    games = roundRobin(list, 1).filter((x) => x.round < k);
+  } else {
+    // Im Kreis spielt jeder gegen die k/2 Nächsten auf beiden Seiten; dann auf möglichst wenige Spieltage verteilen
+    const pairs = [];
+    for (let d = 1; d <= k / 2; d++) for (let i = 0; i < n; i++) pairs.push([list[i], list[(i + d) % n]]);
+    let best = Infinity;
+    for (let attempt = 0; attempt < 40 && best > k + 1; attempt++) {
+      const days = [];
+      const plan = shuffle(pairs).map(([a, b]) => {
+        let r = days.findIndex((day) => !day.has(a) && !day.has(b));
+        if (r < 0) r = days.push(new Set()) - 1;
+        days[r].add(a).add(b);
+        return { round: r, a, b };
+      });
+      if (days.length < best) { best = days.length; games = plan; }
+    }
+    games.sort((x, y) => x.round - y.round);
+  }
+  // Erstgenannter hat Anwurf: möglichst gleich oft
+  const first = new Map(list.map((id) => [id, 0]));
+  return games.map(({ round, a, b }) => {
+    if (first.get(a) > first.get(b)) [a, b] = [b, a];
+    first.set(a, first.get(a) + 1);
+    return { round, a, b };
+  });
 }
 
 /**
@@ -177,7 +217,8 @@ export function createTournament(name, settings, entrants) {
     }
     t.groups = groups.map((playerIds, i) => ({ name: g > 1 ? `Gruppe ${GROUP_NAMES[i]}` : 'Tabelle', playerIds }));
     groups.forEach((gids, gi) => {
-      for (const x of roundRobin(gids, s.rounds)) add({ stage: 'group', group: gi, round: x.round, a: { p: x.a }, b: { p: x.b } });
+      const plan = s.mode === 'league' && s.games ? limitedRounds(gids, s.games) : roundRobin(gids, s.rounds);
+      for (const x of plan) add({ stage: 'group', group: gi, round: x.round, a: { p: x.a }, b: { p: x.b } });
     });
     const adv = s.mode === 'league' ? s.playoffs : s.advance;
     if (adv > 0 && g * adv >= 2) {
@@ -335,11 +376,15 @@ export function standings(t, gi) {
   const h2h = (list) => {
     const ids = new Set(list.map((x) => x.id));
     const p = new Map(list.map((x) => [x.id, 0]));
+    let met = 0;
     for (const m of games) {
       if (!ids.has(m.a.p) || !ids.has(m.b.p)) continue;
+      met++;
       const w = m.result.winner === 'a' ? m.a.p : m.b.p;
       p.set(w, p.get(w) + 1);
     }
+    // Bei fester Spielanzahl nur fair, wenn alle Punktgleichen gegeneinander gespielt haben
+    if (s.mode === 'league' && s.games && met < (list.length * (list.length - 1)) / 2) return () => 0;
     return (x) => p.get(x.id);
   };
   const keyFn = { diff: () => (x) => x.diff, won: () => (x) => x.legsFor, avg: () => (x) => x.avg, h2h };
