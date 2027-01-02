@@ -5,8 +5,9 @@ import { actionSheet, confirmDlg, pageHead, sheet, toast, ICON_CHEVRON, ICON_DOT
 import { esc, fmtNum, fmtPct, fmtDate } from '../util.js';
 import {
   MODES, resolve, standings, formatFor, matchLabel, orderedMatches, placements, isBye, canClearResult,
+  canStartKo, cutStandings, startKo, canResumeLeague, resumeLeague,
 } from '../tournament.js';
-import { fmtSummary, stepper } from './format.js';
+import { editFormat, fmtSummary, seg, stepper } from './format.js';
 
 const MEDAL = { 1: '🥇', 2: '🥈', 3: '🥉' };
 
@@ -97,7 +98,10 @@ export function tournamentView(root, id, tab) {
     const ready = ms.filter((m) => R.get(m.id).state === 'ready');
     const wait = ms.filter((m) => R.get(m.id).state === 'wait');
     const done = ms.filter((m) => R.get(m.id).state === 'done').reverse();
+    const leagueOpen = ms.some((m) => m.stage === 'group' && !m.result);
     body = `
+      ${t.cut ? `<p class="muted small center">Liga vorzeitig beendet.${canResumeLeague(t) ? ' <button class="btn link sm" data-act="resume">Liga fortsetzen</button>' : ''}</p>` : ''}
+      ${canStartKo(t) ? `<button class="btn secondary block" data-act="startko">${leagueOpen ? 'Liga beenden und K.-o. starten' : 'K.-o.-Phase anhängen'}</button>` : ''}
       ${ready.length ? `<div class="group-row"><h3 class="group">Als Nächstes <span class="muted">${ready.length}</span></h3>
         ${ready.length > 1 ? '<button class="btn link sm" data-act="order">Reihenfolge ändern</button>' : ''}</div><div class="tm-list">${ready.map(matchCard).join('')}</div>` : ''}
       ${wait.length ? `<h3 class="group">Später <span class="muted">${wait.length}</span></h3><div class="tm-list">${wait.map(matchCard).join('')}</div>` : ''}
@@ -207,6 +211,14 @@ export function tournamentView(root, id, tab) {
       } else if (v === 'edit') {
         enterResult(t, m, R.get(m.id));
       }
+    } else if (b.dataset.act === 'startko' || b.dataset.act === 'resume') {
+      if (D.active?.tournament?.id === t.id) { toast('Erst das laufende Turnierspiel beenden oder abbrechen'); return; }
+      if (b.dataset.act === 'startko') { leagueToKo(t); return; }
+      if (!(await confirmDlg('Liga fortsetzen? Die offenen Ligaspiele kommen zurück, die K.-o.-Phase wird wieder entfernt.', { ok: 'Liga fortsetzen' }))) return;
+      resumeLeague(t);
+      updateTournamentStatus(t);
+      save();
+      rerender();
     } else if (b.dataset.act === 'order') {
       editOrder(t, R);
     } else if (b.dataset.act === 'menu') {
@@ -224,6 +236,54 @@ export function tournamentView(root, id, tab) {
         go('#/tournaments', true);
       }
     }
+  });
+}
+
+// Liga beenden: Teilnehmerzahl und Format der K.-o.-Phase wählen
+function leagueToKo(t) {
+  const s = t.settings;
+  const rows = cutStandings(t);
+  const open = t.matches.filter((m) => m.stage === 'group' && !m.result).length;
+  const sizes = [2, 4, 8].filter((x) => x <= t.players.length);
+  let size = sizes.includes(s.playoffs) ? s.playoffs : sizes.includes(4) && t.players.length > 4 ? 4 : 2;
+  let fmt = { ...(s.playoffs ? s.formats.ko : s.formats.group) };
+  let third = s.third;
+  const uneven = new Set(rows.map((x) => x.played)).size > 1;
+  sheet({
+    title: open ? 'Liga beenden' : 'K.-o.-Phase',
+    className: 'tall',
+    onMount: (body, close) => {
+      const draw = () => {
+        body.innerHTML = `
+          ${open ? `<p class="muted small">${open === 1 ? '1 offenes Ligaspiel entfällt' : `${open} offene Ligaspiele entfallen`}. Gesetzt wird nach der aktuellen Tabelle.</p>` : ''}
+          ${uneven ? '<p class="form-error">Noch nicht alle haben gleich viele Spiele. Fairer ist es, den Spieltag erst zu Ende zu spielen.</p>' : ''}
+          <div class="setup">
+            <div class="setup-row"><span>Wer kommt weiter?</span>${seg('size', size, sizes.map((x) => [x, `Top ${x}`]))}</div>
+            ${size >= 4 && !(s.playoffs && s.double) ? `<div class="set-line-row"><span>Spiel um Platz 3</span><label class="switch"><input type="checkbox" data-third ${third ? 'checked' : ''}><span></span></label></div>` : ''}
+          </div>
+          <button class="list-item row-item" data-kofmt><span class="grow"><b>Format der K.-o.-Spiele</b><span class="muted small">${esc(fmtSummary(fmt))}</span></span>${ICON_CHEVRON}</button>
+          <div class="pick-list">${rows.map((x, i) => `<div class="pick-row ${i < size ? '' : 'ko-out'}"><span class="pick-no">${i + 1}</span>${avatar(tp(t, x.id), 'xs')}
+            <span class="grow">${esc(pname(t, x.id))}</span><span class="muted small">${x.played} ${x.played === 1 ? 'Spiel' : 'Spiele'} · ${x.pts} Pkt</span></div>`).join('')}</div>
+          <button class="btn primary block" data-go>K.-o.-Phase starten</button>`;
+      };
+      draw();
+      body.addEventListener('change', (e) => { if (e.target.matches('[data-third]')) third = e.target.checked; });
+      body.addEventListener('click', async (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.size) { size = Number(b.dataset.size); draw(); } else if (b.hasAttribute('data-kofmt')) {
+          const r = await editFormat('Format K.-o.-Spiele', fmt);
+          if (r?.fmt) { fmt = r.fmt; draw(); }
+        } else if (b.hasAttribute('data-go')) {
+          startKo(t, size, { fmt, third });
+          updateTournamentStatus(t);
+          save();
+          close();
+          rerender();
+          toast('K.-o.-Phase gestartet');
+        }
+      });
+    },
   });
 }
 

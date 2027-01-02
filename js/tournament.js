@@ -233,6 +233,49 @@ export function createTournament(name, settings, entrants) {
   return t;
 }
 
+// ---------- Liga vorzeitig beenden ----------
+
+const koPlayed = (t) => t.matches.some((m) => m.stage !== 'group' && m.result);
+
+// Kann die Liga jetzt in eine K.-o.-Phase übergehen? (auch nachträglich nach einer Liga ohne Playoffs)
+export function canStartKo(t) {
+  if (t.settings.mode !== 'league' || t.cut || koPlayed(t)) return false;
+  const league = t.matches.filter((m) => m.stage === 'group');
+  return league.some((m) => m.result) && (league.some((m) => !m.result) || league.length === t.matches.length);
+}
+
+// Tabelle, wie sie bei einem Abbruch jetzt gelten würde
+export const cutStandings = (t) => standings({ ...t, cut: true }, 0);
+
+// Offene Ligaspiele entfallen, die besten "size" spielen K.-o. weiter. opts: { fmt, third }
+export function startKo(t, size, opts) {
+  const s = t.settings;
+  const hadKo = s.playoffs > 0;
+  const gone = (m) => m.stage !== 'group' || !m.result;
+  t.cut = { matches: t.matches.filter(gone), settings: JSON.parse(JSON.stringify(s)) };
+  t.matches = t.matches.filter((m) => !gone(m));
+  s.playoffs = size;
+  s.formats.ko = { ...opts.fmt };
+  s.third = opts.third;
+  // Ohne geplante Playoffs waren diese Optionen nie sichtbar
+  if (!hadKo) { s.double = false; s.formats.rounds = {}; }
+  const sources = Array.from({ length: size }, (_, r) => ({ rank: [0, r] }));
+  buildBracket(t, sources, (m) => {
+    const x = { id: uid(), result: null, ...m };
+    t.matches.push(x);
+    return x.id;
+  });
+}
+
+// Rückgängig, solange kein K.-o.-Spiel gespielt ist
+export const canResumeLeague = (t) => !!t.cut && !koPlayed(t);
+
+export function resumeLeague(t) {
+  t.matches = [...t.matches.filter((m) => m.stage === 'group'), ...t.cut.matches];
+  t.settings = t.cut.settings;
+  delete t.cut;
+}
+
 function buildBracket(t, sources, add) {
   const s = t.settings;
   const size = nextPow2(sources.length);
@@ -383,8 +426,8 @@ export function standings(t, gi) {
       const w = m.result.winner === 'a' ? m.a.p : m.b.p;
       p.set(w, p.get(w) + 1);
     }
-    // Bei fester Spielanzahl nur fair, wenn alle Punktgleichen gegeneinander gespielt haben
-    if (s.mode === 'league' && s.games && met < (list.length * (list.length - 1)) / 2) return () => 0;
+    // Bei fester Spielanzahl oder verkürzter Liga nur fair, wenn alle Punktgleichen gegeneinander gespielt haben
+    if (s.mode === 'league' && (s.games || t.cut) && met < (list.length * (list.length - 1)) / 2) return () => 0;
     return (x) => p.get(x.id);
   };
   const keyFn = { diff: () => (x) => x.diff, won: () => (x) => x.legsFor, avg: () => (x) => x.avg, h2h };
