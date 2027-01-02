@@ -699,3 +699,10 @@ body.in-game #main { padding: calc(var(--safe-t) + 4px) 10px calc(var(--safe-b) 
   .keypad .kp { height: auto; min-height: 0; }
 }
 .settings .chips.wrap + p { margin-top: 12px; }
+
+/* Turnier: Reihenfolge der Spiele */
+.group-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.group-row .btn.link { padding: 0 4px; min-height: 0; }
+.ord-name { display: flex; flex-direction: column; min-width: 0; }
+.ord-name b { overflow-wrap: anywhere; }
+.icon-btn.flip svg { transform: rotate(180deg); }

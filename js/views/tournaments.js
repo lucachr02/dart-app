@@ -1,7 +1,7 @@
 // Turnierliste und Turnier-Detail (Spiele, Tabellen, Turnierbaum, Statistik)
 import { D, save, tournament, startTournamentMatch, updateTournamentStatus, avatar, who } from '../store.js';
 import { go, rerender } from '../router.js';
-import { actionSheet, confirmDlg, pageHead, sheet, toast, ICON_CHEVRON, ICON_DOTS, ICON_PLUS } from '../ui.js';
+import { actionSheet, confirmDlg, pageHead, sheet, toast, ICON_CHEVRON, ICON_DOTS, ICON_PLUS, ICON_TOP, ICON_UP } from '../ui.js';
 import { esc, fmtNum, fmtPct, fmtDate } from '../util.js';
 import {
   MODES, resolve, standings, formatFor, matchLabel, orderedMatches, placements, isBye, canClearResult,
@@ -98,7 +98,8 @@ export function tournamentView(root, id, tab) {
     const wait = ms.filter((m) => R.get(m.id).state === 'wait');
     const done = ms.filter((m) => R.get(m.id).state === 'done').reverse();
     body = `
-      ${ready.length ? `<h3 class="group">Als Nächstes <span class="muted">${ready.length}</span></h3><div class="tm-list">${ready.map(matchCard).join('')}</div>` : ''}
+      ${ready.length ? `<div class="group-row"><h3 class="group">Als Nächstes <span class="muted">${ready.length}</span></h3>
+        ${ready.length > 1 ? '<button class="btn link sm" data-act="order">Reihenfolge ändern</button>' : ''}</div><div class="tm-list">${ready.map(matchCard).join('')}</div>` : ''}
       ${wait.length ? `<h3 class="group">Später <span class="muted">${wait.length}</span></h3><div class="tm-list">${wait.map(matchCard).join('')}</div>` : ''}
       ${done.length ? `<h3 class="group">Gespielt <span class="muted">${done.length}</span></h3><div class="tm-list">${done.map(matchCard).join('')}</div>` : ''}`;
   } else if (tab === 'table') {
@@ -206,6 +207,8 @@ export function tournamentView(root, id, tab) {
       } else if (v === 'edit') {
         enterResult(t, m, R.get(m.id));
       }
+    } else if (b.dataset.act === 'order') {
+      editOrder(t, R);
     } else if (b.dataset.act === 'menu') {
       const v = await actionSheet(t.name, [
         { label: 'Umbenennen', value: 'rename' },
@@ -221,6 +224,43 @@ export function tournamentView(root, id, tab) {
         go('#/tournaments', true);
       }
     }
+  });
+}
+
+// Reihenfolge der offenen Spiele ändern
+function editOrder(t, R) {
+  const open = () => orderedMatches(t).filter((m) => R.get(m.id).state === 'ready');
+  sheet({
+    title: 'Reihenfolge der Spiele',
+    className: 'tall',
+    onClose: () => rerender(),
+    onMount: (body) => {
+      const draw = () => {
+        const ms = open();
+        body.innerHTML = `
+          <div class="pick-list">${ms.map((m, i) => `<div class="pick-row">
+            <span class="pick-no">${i + 1}</span>
+            <span class="grow ord-name"><b>${esc(pname(t, R.get(m.id).a))} – ${esc(pname(t, R.get(m.id).b))}</b><span class="muted small">${esc(matchLabel(t, m))}</span></span>
+            <button class="icon-btn" data-to="0" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="ganz nach oben">${ICON_TOP}</button>
+            <button class="icon-btn" data-to="${i - 1}" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="nach oben">${ICON_UP}</button>
+            <button class="icon-btn flip" data-to="${i + 1}" data-i="${i}" ${i === ms.length - 1 ? 'disabled' : ''} aria-label="nach unten">${ICON_UP}</button></div>`).join('')}</div>
+          ${t.order ? '<button class="btn ghost block" data-reset>Ursprüngliche Reihenfolge</button>' : ''}`;
+      };
+      draw();
+      body.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b || b.disabled) return;
+        if (b.hasAttribute('data-reset')) delete t.order;
+        else {
+          const ids = open().map((m) => m.id);
+          const [id] = ids.splice(Number(b.dataset.i), 1);
+          ids.splice(Number(b.dataset.to), 0, id);
+          t.order = ids;
+        }
+        save();
+        draw();
+      });
+    },
   });
 }
 

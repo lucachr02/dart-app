@@ -436,9 +436,11 @@ export function matchLabel(t, m) {
   return ROUND_NAMES.third;
 }
 
-// Spiele sortiert in sinnvoller Reihenfolge
+// Spiele sortiert in sinnvoller Reihenfolge; von Hand sortierte (t.order) zuerst
 export function orderedMatches(t) {
-  return [...t.matches].sort((x, y) =>
+  const pos = new Map((t.order || []).map((id, i) => [id, i]));
+  const at = (m) => pos.get(m.id) ?? pos.size;
+  return [...t.matches].sort((x, y) => at(x) - at(y) ||
     STAGE_ORDER[x.stage] - STAGE_ORDER[y.stage] || x.round - y.round ||
     (x.stage === 'lb') - (y.stage === 'lb') || (x.group ?? 0) - (y.group ?? 0) || (x.idx ?? 0) - (y.idx ?? 0));
 }
